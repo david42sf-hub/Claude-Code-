@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Athlete Operating System</title>
-<meta name="claude:search" content="A personal training dashboard with 11 tabs: readiness today, health, workouts, session analysis, strength, nutrition, plan calendar, race timeline, year heat map, a knowledge graph and data sources. In English and Spanish, with a switch. It opens with demo data; the owner sets a goal and lifts, logs mornings, sessions and meals, or imports a run file, and every tab is worked out from that. Smoky glass cards over a painted green fjord, with five looks. Also called an athlete OS, training log or lifting tracker.">
+<meta name="claude:search" content="A personal training dashboard with 11 tabs: readiness today, health, workouts, session analysis, strength, nutrition, plan calendar, race timeline, year heat map, a knowledge graph and data sources. In English and Spanish, with a switch. It opens with demo data; the owner sets a goal and lifts, logs mornings, sessions and meals, or imports a run file or an Oura export, and every tab is worked out from that. Smoky glass cards over a painted green fjord, with five looks. Also called an athlete OS, training log or lifting tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /* ---------- looks ---------- */
@@ -341,7 +341,10 @@ let M=false, P={}, days={};
 const iso=d=>D(d).toISOString().slice(0,10);
 const unIso=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?dn(+m[1],m[2]-1,+m[3]):null};
 const today=()=>{const n=new Date();return dn(n.getFullYear(),n.getMonth(),n.getDate())};
-const day=d=>days[iso(d)]||{};
+/* nights read from an Oura file: O[date]=[sleep, deep, rem, awake, hrv, rhr]. What I type always wins over them, also a field I emptied (null) */
+const RK=['sleep','deep','rem','awake','hrv','rhr'];let O={};
+const ringOn=k=>{const o={},a=O[k];if(a)RK.forEach((n,i)=>{if(a[i]!=null)o[n]=a[i]});return o};
+const day=d=>{const k=iso(d);return O[k]?{...ringOn(k),...days[k]}:days[k]||{}};
 const BR0=dn(2026,3,13), BR1=dn(2026,5,22), RACE=dn(2026,9,4), RACE_T=49*60+41;        /* demo story: a break and a race */
 const num=v=>{const x=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(x)?x:null};
 const last=(n,f,to=T)=>range(n,i=>f(to-n+1+i));
@@ -496,7 +499,7 @@ let DEMO_SRC;words.push(()=>{DEMO_SRC=[
   ['Concept2 ErgData',_('App','App'),_('Rowing distance, split, stroke rate','Distancia, ritmo y cadencia de remo'),d=>doneOn(d).some(s=>s.sp==='Row'),_('Fridays only','Solo los viernes')]]});
 let FEED;words.push(()=>{FEED=[['sleep',_('Sleep and body','Sueño y cuerpo'),_('Sleep, HRV, resting heart rate','Sueño, HRV, pulso en reposo'),d=>['sleep','hrv','rhr'].some(k=>day(d)[k]!=null)],['train',_('Lifting log','Registro de pesas'),_('Sets, reps, weights, estimated maxes','Series, reps, pesos, máximos estimados'),d=>doneOn(d).some(s=>s.sp==='Lift')],['cardio',_('Running and rowing','Carrera y remo'),_('Distance, time, pulse','Distancia, tiempo, pulso'),d=>doneOn(d).some(s=>s.sp!=='Lift')],['food',_('Food log','Registro de comidas'),_('Calories, protein, carbs, fat','Calorías, proteína, carbos, grasa'),d=>mealsOn(d).length>0],['scale',_('Scale','Báscula'),_('Body weight','Peso corporal'),d=>day(d).weight!=null]]});
 const mySources=()=>{const o=[];FEED.forEach(([k,t,f,h])=>{const n=(P.src?.[k]||'').trim(),e=n&&o.find(x=>x[0].toLowerCase()===n.toLowerCase());
-  if(e){const g=e[3];e[2]+=', '+f[0].toLowerCase()+f.slice(1);e[3]=d=>g(d)||h(d);e[1]=''}else o.push([n||t,n?t:_('By hand','A mano'),f,h,n?k==='cardio'?_('Import a run file, or type it in','Importa un archivo de carrera o escríbela'):_('You copy the numbers in','Copias los números aquí'):_('Typed in here','Se escribe aquí')])});return o};
+  if(e){const g=e[3];e[2]+=', '+f[0].toLowerCase()+f.slice(1);e[3]=d=>g(d)||h(d);e[1]=''}else o.push([n||t,n?t:_('By hand','A mano'),f,h,k==='sleep'&&Object.keys(O).length?_(`From your Oura file, up to {0}`,`De tu archivo de Oura, hasta el {0}`,sd(unIso(Object.keys(O).sort().pop()))):n?k==='cardio'?_('Import a run file, or type it in','Importa un archivo de carrera o escríbela'):_('You copy the numbers in','Copias los números aquí'):_('Typed in here','Se escribe aquí')])});return o};
 
 /* phases share the weeks in the same proportions whatever the length of the plan */
 const layPhases=()=>{const nm=[[_('Base','Base'),_('Volume, 5 to 8 reps','Volumen, 5 a 8 reps')],[_('Build','Desarrollo'),_('Heavier sets of 4 to 6','Series más pesadas de 4 a 6')],[_('Strength','Fuerza'),_('Sets of 2 to 4','Series de 2 a 4')],[_('Peak','Pico'),_('Heavy singles','Singles pesados')],[_('Taper','Descarga'),_('Fresh legs','Piernas frescas')]],cut=[8/30,16/30,24/30,28/30,1].map(q=>Math.round(q*WEEKS));let a=0;
@@ -557,8 +560,8 @@ const saveLocal=(k,o)=>{try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}
 S={...S,...readLocal(KEY)};const save=()=>saveLocal(KEY,S);
 const clone=o=>JSON.parse(JSON.stringify(o||{}));
 let db=null, settled=false, pend={}, busy={}, note='';
-{const o=readLocal(MINE);if(o?.P?.date){P=o.P;days=o.days||{};pend=o.pend||{};M=!S.demo}}
-const mirror=()=>saveLocal(MINE,{P,days,pend});
+{const o=readLocal(MINE);if(o?.P?.date){P=o.P;days=o.days||{};O=o.O||{};pend=o.pend||{};M=!S.demo}}
+const mirror=()=>saveLocal(MINE,{P,days,O,pend});
 const say=t=>{note=t;const n=$('#sync');if(n)n.textContent=t};
 /* one write at a time per document: read it, apply the same change to the stored copy, write it back */
 const line1={};
@@ -567,19 +570,22 @@ const push=(path,key,fn)=>{busy[key]=(busy[key]||0)+1;if(!db){pend[key]=1;busy[k
     catch(e){pend[key]=1;say(_('Kept on this device, not yet saved to your account','Guardado en este dispositivo, aún no en tu cuenta'))}busy[key]--;mirror()})};
 const editDay=(d,fn)=>{const k=iso(d),f=o=>{fn(o);o.date=k};const o=clone(days[k]);f(o);days={...days,[k]:o};mirror();push('days/'+k,k,f)};
 const editProfile=p=>{P={...P,...p};M=true;S.demo=false;save();mirror();push('me/profile','me',o=>{delete o.erased;Object.assign(o,p)})};
+const addNights=got=>{O=Object.fromEntries(Object.entries({...O,...got}).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,400));mirror();const v=clone(O);push('me/oura','oura',o=>{o.n=v})};
 const connect=async()=>{
   const slow=setTimeout(()=>{if(!settled&&!db){settled=true;head$()}},10000);
   try{db=await window.claude?.use?.('db')||null}catch(e){db=null}
   if(!db){clearTimeout(slow);settled=true;head$();return}
   let gotP=false,gotD=false;
   const byId=(a,b)=>[...(a||[]).filter(x=>!(b||[]).some(y=>y.id===x.id)),...(b||[])];
-  const flush=()=>{if(gotP&&gotD)Object.keys(pend).forEach(k=>{if(busy[k])return;if(k==='me'){const v=clone(P);push('me/profile','me',o=>Object.assign(o,v))}else if(days[k]){const v=clone(days[k]);push('days/'+k,k,o=>{const ses=byId(o.ses,v.ses),meals=byId(o.meals,v.meals);Object.assign(o,v);if(ses.length)o.ses=ses;if(meals.length)o.meals=meals})}})};
+  const flush=()=>{if(gotP&&gotD)Object.keys(pend).forEach(k=>{if(busy[k])return;if(k==='me'){const v=clone(P);push('me/profile','me',o=>Object.assign(o,v))}else if(k==='oura'){const v=clone(O);push('me/oura','oura',o=>{o.n={...o.n,...v}})}else if(days[k]){const v=clone(days[k]);push('days/'+k,k,o=>{const ses=byId(o.ses,v.ses),meals=byId(o.meals,v.meals);Object.assign(o,v);if(ses.length)o.ses=ses;if(meals.length)o.meals=meals})}})};
   addEventListener('online',flush);
   const ready=()=>{if(!gotP||!gotD)return;clearTimeout(slow);flush();if(!settled){settled=true;head$()}};
   const dead=()=>{settled=true;db=null;clearTimeout(slow);say(_('Your account storage cannot be reached. Changes stay on this device for now.','No se puede acceder al almacenamiento de tu cuenta. Por ahora los cambios quedan en este dispositivo.'));head$()};
   db.doc('me/profile').onSnapshot(s=>{if(!s.metadata.fromCache)gotP=true;
-    if(P.date&&!busy.me&&!s.metadata.fromCache){if(s.exists&&s.data().erased){P={};days={};pend={};M=false;mirror();refresh(true)}else if(!s.exists)pend.me=1}
+    if(P.date&&!busy.me&&!s.metadata.fromCache){if(s.exists&&s.data().erased){P={};days={};O={};pend={};M=false;mirror();refresh(true)}else if(!s.exists)pend.me=1}
     if(s.exists&&!s.data().erased&&!busy.me&&!pend.me){const was=JSON.stringify(P);P=clone(s.data());const flip=!M&&!S.demo&&P.date;if(P.date&&!S.demo)M=true;if(flip||was!==JSON.stringify(P)){mirror();refresh(flip)}}ready()},dead);
+  db.doc('me/oura').onSnapshot(s=>{if(busy.oura)return;if(!s.exists){if(!s.metadata.fromCache&&P.date&&Object.keys(O).length){pend.oura=1;ready()}return}
+    if(pend.oura)return;const n=clone(s.data().n);if(JSON.stringify(Object.entries(n).sort())!==JSON.stringify(Object.entries(O).sort())){O=n;mirror();if(M)refresh()}},dead);
   db.collection('days').orderBy('date','desc').limit(1000).onSnapshot(q=>{const o={};q.docs.forEach(x=>{if(unIso(x.id)!=null)o[x.id]=clone(x.data())});
     if(q.metadata.fromCache&&q.docs.length<Object.keys(days).length){ready();return}if(!q.metadata.fromCache){gotD=true;if(!q.docs.length&&P.date)Object.keys(days).forEach(k=>pend[k]=1)}
     Object.keys(days).forEach(k=>{if(busy[k]||pend[k])o[k]=days[k]});const same=JSON.stringify(Object.entries(o).sort())===JSON.stringify(Object.entries(days).sort());
@@ -818,9 +824,9 @@ brain:{get n(){return _('Brain','Cerebro')},i:'<circle cx="12" cy="12" r="2.5"/>
 sources:{get n(){return _('Sources','Fuentes')},i:'<path d="M9 7 6.5 9.500a4 4 0 0 0 5.7 5.700M15 17l2.5-2.500a4 4 0 0 0-5.7-5.700M9.5 14.500l5-5"/>',v(){
   const strip=(f,l)=>slot((el,w,h)=>{const s=w/18,r=Math.min(s,h/5);el.innerHTML=svg(w,h,D90.map((d,i)=>`<rect class="fd" data-tip="${wsd(d)}\n${f(d)?l[0]:l[1]}" x="${(i%18)*s}" y="${Math.floor(i/18)*r+(h-r*5)}" width="${s-3}" height="${r-3}" style="rx:min(3.5px,var(--rad));animation-duration:${250+i*8}ms" fill="${f(d)?'var(--mark)':'var(--track)'}"/>`).join(''))},'mini',_('Days with data over 90 days','Días con datos en 90 días'));
   const tot=sum(SRN),n=SRC.length,at=i=>n<4?[1+i*12/n,1,12/n,6]:[1+i%4*3,i<4?1:7,3,6],best=SRN.indexOf(Math.max(...SRN));
-  return{b:_(`{0} sources, {1}% covered,`,`{0} fuentes, {1}% cubierto,`,n,COV),l:M?tot?_(`{0} is the most complete`,`{0} es la más completa`,n&&P.src&&Object.values(P.src).includes(SRC[best][0])?esc(SRC[best][0]):low(SRC[best][0])):_('log one thing to start','registra algo para empezar'):_('step on the scale more often','súbete más seguido a la báscula'),f:[_(`{0} of {1} day{2} complete`,`{0} de {1} {2?días completos:día completo}`,FULL,COVN,COVN===1?'':'s'),_(`{0} source days logged`,`{0} días de datos registrados`,tot),M?db?_('Saved to your account','Guardado en tu cuenta'):_('Saved on this device','Guardado en este dispositivo'):_('Last sync this morning','Última sincronización esta mañana')],c:[
+  return{b:_(`{0} sources, {1}% covered,`,`{0} fuentes, {1}% cubierto,`,n,COV),l:M?tot?_(`{0} is the most complete`,`{0} es la más completa`,n&&P.src&&Object.values(P.src).includes(SRC[best][0])?esc(SRC[best][0]):low(SRC[best][0])):_('log one thing to start','registra algo para empezar'):_('step on the scale more often','súbete más seguido a la báscula'),f:[_(`{0} of {1} day{2} complete`,`{0} de {1} {2?días completos:día completo}`,FULL,COVN,COVN===1?'':'s'),_(`{0} source {1?days:day} logged`,`{0} {1?días:día} de datos {1?registrados:registrado}`,tot,tot!==1),M?db?_('Saved to your account','Guardado en tu cuenta'):_('Saved on this device','Guardado en este dispositivo'):_('Last sync this morning','Última sincronización esta mañana')],c:[
     ...SRC.map((s,i)=>card(at(i),esc(s[0]),`<p>${s[2]}</p><p class="dim" style="margin-top:3px">${s[4]}</p><div style="margin-top:auto"><span class="big">${N(SRN[i])}</span><span class="mut">${_(` of 90 days`,` de 90 días`)}</span></div><div style="display:flex;height:84px;margin-top:10px">${strip(s[3],[_('Data','Con datos'),_('No data','Sin datos')])}</div>`,s[1])),
-    ...(M?[card(n>4?[4,7,6,6]:[1,7,9,6],_('Add data','Añadir datos'),`<div class="fill"><p class="txt">${_(`Watches and apps cannot send data here by themselves. Copy the numbers in, or import a run as a GPX or TCX file.`,`Los relojes y las apps no pueden enviar datos aquí por sí solos. Copia los números o importa una carrera como archivo GPX o TCX.`)}</p><div class="acts">${btn(...MORNING)}${btn(...SESSION)}${btn(_('Import a run file','Importar carrera'),'run')}</div></div>`)]:[]),
+    ...(M?[card(n>4?[4,7,6,6]:[1,7,9,6],_('Add data','Añadir datos'),`<div class="fill"><p class="txt">${_(`Import your nights from an Oura export, a run as a GPX or TCX file, or type the numbers in.`,`Importa tus noches desde la exportación de Oura, una carrera como archivo GPX o TCX, o escribe los números.`)}</p><div class="acts">${btn(...MORNING)}${btn(...SESSION)}${btn(_('Import from Oura','Importar de Oura'),'oura')}${btn(_('Import a run file','Importar carrera'),'run')}</div></div>`)]:[]),
     card([10,7,3,6],_('Coverage','Cobertura'),`<div class="row keep" style="flex:1;gap:16px">${ring([{v:COV/100,c:'var(--acc)',t:_(`{0} of {1} days complete`,`{0} de {1} días completos`,FULL,COVN)}],{s:124,w:9,in:`<span class="big m">${N(COV)}%</span>`})}<p class="mut">${M?_('of days have sleep and food together','de los días tienen sueño y comida juntos'):_('of days have pulse, sleep and food together','de los días tienen pulso, sueño y comida juntos')}</p></div><p class="dim" style="margin-top:8px">${M?_(`Counted since {0}, up to 90 days back.`,`Contado desde el {0}, hasta 90 días atrás.`,sd(T-COVN+1)):_('Every value in this dashboard is demo data.','Todos los valores de este panel son datos de demo.')}</p>`,_(`{0} day{1}`,`{0} {1?días:día}`,M?COVN:90,M&&COVN===1?'':'s'))]}}}
 };
 
@@ -913,7 +919,11 @@ setup:{t:()=>P.date?_('My settings','Mis ajustes'):_('Make it mine','Hazlo tuyo'
   ${P.date?`<div class="w3 row" style="flex-wrap:wrap;gap:10px;margin-top:8px"><button type="button" class="ghost" data-do="demo">${_(`See the demo again`,`Ver la demo otra vez`)}</button><button type="button" class="ghost" data-do="erase">${sure?_('Click again to erase everything','Haz clic otra vez para borrar todo'):_('Erase all my data','Borrar todos mis datos')}</button></div>`:''}`}},
 day:{t:()=>_('Log a morning','Registrar una mañana'),get s(){return _('Fill in what you have. An empty field stays empty, never guessed.','Llena lo que tengas. Un campo vacío queda vacío, nunca se inventa.')},b:()=>`${fld('date',_('Morning of','Mañana del'),{type:'date'})}${fld('sleep',_('Slept, hours','Dormiste, horas'),{ph:'7:26',mode:'text',hint:_('7:26 or 7.5','7:26 o 7.5')})}${fld('weight',_(`Body weight, {0}`,`Peso corporal, {0}`,U))}
   ${fld('rhr',_('Resting pulse, bpm','Pulso en reposo, bpm'))}${fld('hrv','HRV, ms')}${fld('stress',_('Stress, 0 to 100','Estrés, 0 a 100'))}
-  <h3>${_(`If your watch or ring shows it`,`Si tu reloj o anillo lo muestra`)}</h3>${fld('deep',_('Deep sleep','Sueño profundo'),{ph:'1:20',mode:'text',hint:_('1:20 or 80 min','1:20 u 80 min')})}${fld('rem',_('REM sleep','Sueño REM'),{ph:'1:35',mode:'text',hint:_('1:35 or 95 min','1:35 o 95 min')})}${fld('awake',_('Awake','Despierto'),{ph:'0:20',mode:'text',hint:_('0:20 or 20 min','0:20 o 20 min')})}${fld('vo2',_('VO2 max','VO2 máx.'))}`},
+  <h3>${_(`If your watch or ring shows it`,`Si tu reloj o anillo lo muestra`)}</h3>${fld('deep',_('Deep sleep','Sueño profundo'),{ph:'1:20',mode:'text',hint:_('1:20 or 80 min','1:20 u 80 min')})}${fld('rem',_('REM sleep','Sueño REM'),{ph:'1:35',mode:'text',hint:_('1:35 or 95 min','1:35 o 95 min')})}${fld('awake',_('Awake','Despierto'),{ph:'0:20',mode:'text',hint:_('0:20 or 20 min','0:20 o 20 min')})}${fld('vo2',_('VO2 max','VO2 máx.'))}<div class="w3"><button type="button" class="ghost" data-open="oura">${_('Import from Oura','Importar de Oura')}</button></div>`},
+oura:{t:()=>_('Import from Oura','Importar de Oura'),get s(){return _('The file is read here in your browser. Only sleep, HRV and pulse are kept.','El archivo se lee aquí, en tu navegador. Solo se guardan sueño, HRV y pulso.')},b:()=>{const k=Object.keys(F.got||{}).sort(),z=k[k.length-1],a=F.got?.[z],own=k.filter(x=>RK.some(n=>days[x]?.[n]!=null)).length,when=x=>`${sd(unIso(x))} ${yr(unIso(x))}`;return`
+  <label class="f w3"><span>${_('The file you downloaded from Oura','El archivo que descargaste de Oura')}</span><input type="file" id="f-oura" accept=".zip,.csv,.json" multiple><small>${_('Choose the whole zip. If your computer already opened it, choose sleepmodel.csv in the App Data folder.','Elige el zip completo. Si tu computadora ya lo abrió, elige sleepmodel.csv en la carpeta App Data.')}</small></label>
+  ${k.length?`<div class="w3 had"><b>${_(`{0} night{1} read`,`{0} {1?noches leídas:noche leída}`,k.length,k.length===1?'':'s')}</b><p class="mut">${_(`From {0} to {1}.`,`Del {0} al {1}.`,when(k[0]),when(z))}</p><p class="mut">${_(`Newest night: {0} of sleep`,`Noche más reciente: {0} de sueño`,hmText(a[0]))}${a[4]!=null?`, HRV ${a[4]} ms`:''}${a[5]!=null?_(`, pulse {0} bpm`,`, pulso {0} bpm`,a[5]):''}. ${_('Compare it with your Oura app, then press Save.','Compárala con tu app de Oura y pulsa Guardar.')}</p>${own?`<p class="mut">${_(`What you typed on {0} of those mornings stays as you typed it.`,`Lo que escribiste en {0} de esas mañanas queda como lo escribiste.`,own)}</p>`:''}</div>`:
+  `<div class="w3 had"><b>${_('No file yet?','¿Aún no tienes el archivo?')}</b><p class="mut">${_('Sign in to the Oura Membership Hub, choose Export data, then Request your data. Oura writes to you when it is ready, which can take up to 10 days.','Entra en el Membership Hub de Oura, elige Export data y luego Request your data. Oura te avisa por correo cuando esté listo; puede tardar hasta 10 días.')}</p></div>`}`}},
 ses:{t:()=>F.id&&F.edit?_('Edit session','Editar sesión'):_('Log a session','Registrar sesión'),get s(){return _('It starts from your plan. Change only what was different.','Empieza con tu plan. Cambia solo lo que fue distinto.')},b:()=>{const old=(day(unIso(F.date)??T).ses||[]).filter(s=>s.id!==F.id);return`
   ${old.length?`<div class="w3 had"><span class="mut">${_(`Already logged that day`,`Ya registrado ese día`)}</span>${old.map(s=>`<div class="row sp"><b>${esc(s.nm)}</b><span><button type="button" class="ghost" data-do="edit" data-id="${esc(s.id)}">${_(`Edit`,`Editar`)}</button> <button type="button" class="ghost" data-do="drop" data-id="${esc(s.id)}">${_(`Remove`,`Quitar`)}</button></span></div>`).join('')}</div>`:''}
   ${fld('date',_('Date','Fecha'),{type:'date'})}${pick('sp',_('Sport','Deporte'),[['Lift',_('Lifting','Pesas')],['Run',_('Running','Carrera')],['Row',_('Rowing','Remo')]])}${F.sp==='Lift'?pick('key',_('Session','Sesión'),KINDS):fld('nm',_('Name','Nombre'),{mode:'text',max:32})}
@@ -933,6 +943,7 @@ const openSheet=what=>{
   const[k,arg]=what.split(':'),d=unIso(arg)??T;err='';sure=false;untip();
   if(!M&&k!=='setup'){openSheet('setup');return}
   if(k==='setup')F={kind:'setup',name:'David',unit:'kg',goal:NAME('Get my performance back'),lift:[0,1,3,4,5],run:[],row:[],...clone(P),...(P.goal?{goal:local(P.goal)}:{}),now:P.now?Object.fromEntries(Object.entries(P.now).map(([x])=>[x,e1(x,T)??P.now[x]])):{},best:{...(P.best||{})},src:{...(P.src||{})},todo:(P.todo||[]).join('\n'),raceM:P.race?.m||'',raceT:P.race?.sec?FM.ms(P.race.sec):'',raceD:P.race?.date||''};
+  else if(k==='oura')F={kind:'oura'};
   else if(k==='day')F={kind:'day',date:iso(d),...fillDay(d)};
   else{const sp=k==='run'?'Run':(sessions(d).find(s=>!s.done&&!s.goal)?.sp||'Lift');F={kind:'ses',date:iso(d),id:'s'+Date.now().toString(36)+Math.floor(Math.random()*1e4),sp,...fillSes(d,sp)}}
   drawSheet();if(!sheet.open)sheet.showModal?.()};
@@ -954,13 +965,15 @@ const saveSheet=()=>{
     const again=P0.date&&unIso(P0.date)<=today();
     editProfile({name:String(F.name).trim().slice(0,30),unit:F.unit==='lb'?'lb':'kg',goal:String(F.goal||'').trim(),event:String(F.event||'').trim(),date:F.date,from:P0.from&&!again?P0.from:iso(today()),now:moved?now:P0.now||{},best,baseDate:moved?iso(today()):P0.baseDate,lift:[...(F.lift||[])].sort((a,b)=>a-b),run:F.run||[],row:F.row||[],...nums,race:sec?{m:+F.raceM,sec,date:F.raceD||''}:null,src:Object.fromEntries(FEED.map(([k])=>[k,String(F.src?.[k]||'').trim()])),rule:String(F.rule||'').trim(),fuel:String(F.fuel||'').trim(),todo:String(F.todo||'').split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,6)});
     const firstTime=!P0.date;closeSheet();refresh(true);if(firstTime)scrollTo(0,0);return}
+  if(F.kind==='oura'){if(!F.got)return fail(_('Choose your Oura file first.','Elige primero tu archivo de Oura.'),'f-oura');
+    addNights(F.got);if(!P.src?.sleep)editProfile({src:{...(P.src||{}),sleep:'Oura'}});closeSheet();refresh();if(tab!=='health')location.hash='health';return}
   const d=unIso(F.date);if(d==null||d>today())return fail(_('Choose today or a day before today.','Elige hoy o un día anterior.'),'f-date');
   if(F.kind==='day'){
     const o={sleep:lim(toMin(F.sleep,1),30,1080),deep:lim(toMin(F.deep),0,600),rem:lim(toMin(F.rem),0,600),awake:lim(toMin(F.awake),0,600),hrv:lim(num(F.hrv),5,300),rhr:lim(num(F.rhr),25,150),weight:lim(num(F.weight),25,900),stress:lim(num(F.stress),0,100),vo2:lim(num(F.vo2),10,100)};
     for(const[k,t]of[['sleep',_('Sleep should look like 7:26 or 7.5','El sueño debe ser como 7:26 o 7.5')],['deep',_('Deep sleep should look like 1:20 or 80','El sueño profundo debe ser como 1:20 u 80')],['rem',_('REM should look like 1:35 or 95','El REM debe ser como 1:35 o 95')],['awake',_('Awake should look like 0:20 or 20','Despierto debe ser como 0:20 o 20')],['hrv',_('HRV is usually between 10 and 200 ms','La HRV suele estar entre 10 y 200 ms')],['rhr',_('Resting pulse should be between 25 and 150','El pulso en reposo debe estar entre 25 y 150')],['weight',_('Check the body weight','Revisa el peso corporal')],['stress',_('Stress goes from 0 to 100','El estrés va de 0 a 100')],['vo2',_('VO2 max is usually between 25 and 80','El VO2 máx. suele estar entre 25 y 80')]])if(Number.isNaN(o[k])||(String(F[k]??'').trim()&&o[k]==null))return fail(t+'.','f-'+k);
     if((o.deep||0)+(o.rem||0)>(o.sleep??0)&&(o.deep||o.rem))return fail(_('Deep and REM together are longer than the sleep.','El sueño profundo y el REM suman más que el sueño total.'),'f-deep');
     if(Object.values(o).every(v=>v==null)&&!days[iso(d)])return fail(_('Fill in at least one number.','Llena al menos un número.'),'f-sleep');
-    editDay(d,x=>Object.entries(o).forEach(([k,v])=>{if(v==null)delete x[k];else x[k]=v}));closeSheet();refresh();return}
+    const had=ringOn(iso(d));editDay(d,x=>Object.entries(o).forEach(([k,v])=>{const g=had[k];if(v==null&&g!=null)x[k]=null;else if(v==null||v===g&&x[k]==null)delete x[k];else x[k]=v}));closeSheet();refresh();return}
   const rpe=lim(num(F.rpe),1,10),hr=lim(num(F.hr),40,230);if(Number.isNaN(rpe))return fail(_('Effort goes from 1 to 10.','El esfuerzo va de 1 a 10.'),'f-rpe');if(Number.isNaN(hr))return fail(_('Average pulse should be between 40 and 230.','El pulso medio debe estar entre 40 y 230.'),'f-hr');
   const r={id:F.id,sp:F.sp};if(rpe!=null)r.rpe=rpe;if(hr!=null)r.hr=Math.round(hr);
   if(F.sp==='Lift'){
@@ -972,12 +985,41 @@ const saveSheet=()=>{
   const was=F.edit?unIso(F.was):null;if(was!=null&&was!==d)editDay(was,x=>{x.ses=(x.ses||[]).filter(s=>s.id!==r.id)});
   editDay(d,x=>{const l=x.ses||[],i=l.findIndex(s=>s.id===r.id);x.ses=i<0?[...l,r]:l.map(s=>s.id===r.id?r:s)});closeSheet();refresh()};
 
+/* the Oura export: a zip of CSV files, read without a library. Only the sleep files are unpacked */
+const oops=t=>Object.assign(Error(t),{own:1});
+const unzip=async f=>{
+  const at=async(a,n)=>new DataView(await f.slice(a,a+n).arrayBuffer()),big=(v,o)=>Number(v.getBigUint64(o,true)),tl=Math.min(f.size,65557),end=await at(f.size-tl,tl);let e=tl-22;while(e>=0&&end.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('zip');
+  let n=end.getUint16(e+10,true),size=end.getUint32(e+12,true),off=end.getUint32(e+16,true);
+  if(e>=20&&end.getUint32(e-20,true)===0x07064b50){const z=await at(big(end,e-12),56);n=big(z,32);size=big(z,40);off=big(z,48)}
+  const v=await at(off,size),out=[];for(let i=0,p=0;i<n&&p+46<=size;i++){
+    const m=v.getUint16(p+10,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),name=new TextDecoder().decode(new Uint8Array(v.buffer,p+46,nl));let us=v.getUint32(p+24,true),cs=v.getUint32(p+20,true),lo=v.getUint32(p+42,true);
+    for(let q=p+46+nl,z=q+xl;q+4<=z;){const id=v.getUint16(q,true),l=v.getUint16(q+2,true);if(id===1){let r=q+4;if(us===0xffffffff){us=big(v,r);r+=8}if(cs===0xffffffff){cs=big(v,r);r+=8}if(lo===0xffffffff)lo=big(v,r)}q+=4+l}
+    out.push({name,size:us,text:async()=>{const h=await at(lo,30),a=lo+30+h.getUint16(26,true)+h.getUint16(28,true),b=f.slice(a,a+cs);return new Response(m===8?b.stream().pipeThrough(new DecompressionStream('deflate-raw')):b).text()}});p+=46+nl+xl+cl}
+  return out};
+const csv=t=>{t=t.replace(/^\uFEFF/,'');const h=t.slice(0,(t.indexOf('\n')+1||t.length+1)-1),sep=[';',',','\t'].map(c=>[h.split(c).length,c]).sort((a,b)=>b[0]-a[0])[0][1],R=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x!=='"')c+=x;else if(t[i+1]==='"'){c+=x;i++}else q=false}else if(x==='"'&&!c)q=true;else if(x===sep){r.push(c);c=''}else if(x==='\n'){r.push(c);R.push(r);r=[];c=''}else if(x!=='\r')c+=x}
+  if(c||r.length){r.push(c);R.push(r)}const key=(R.shift()||[]).map(low1);return R.map(a=>Object.fromEntries(key.map((k,i)=>[k,a[i]])))};
+const low1=k=>k.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+const rowsIn=o=>Array.isArray(o)?o.filter(x=>x&&typeof x==='object'):o&&typeof o==='object'?Object.values(o).flatMap(rowsIn):[];
+const readOura=async files=>{
+  const list=[];for(const f of files)if(/\.zip$/i.test(f.name)||new DataView(await f.slice(0,4).arrayBuffer().then(b=>b.byteLength<4?new ArrayBuffer(4):b)).getUint32(0,true)===0x04034b50)list.push(...await unzip(f));else list.push(f);
+  const base=f=>f.name.split('/').pop(),pickable=list.filter(f=>/\.(csv|json)$/i.test(f.name)&&!/^\._/.test(base(f))),best={},seenF=[];
+  for(const f of pickable){if(files.length+pickable.length>2&&!/sleep|trend|oura/i.test(base(f)))continue;if(f.size>6e7)continue;seenF.push(base(f));const t=await f.text();let R;try{R=/\.json$/i.test(f.name)?rowsIn(JSON.parse(t)):csv(t)}catch(e){continue}
+    R.forEach(r=>{const g=(...k)=>{for(const n of k){const v=r[n];if(v!=null&&String(v).trim()!==''&&Number.isFinite(+v))return +v}return null},ok=(v,a,b)=>v!=null&&v>=a&&v<=b?Math.round(v):null,mins=(a,b,...k)=>{const v=g(...k);return v==null?null:ok(v/60,a,b)};
+      const type=String(r.type||'').trim(),k=String(r.day||r.date||r.summary_date||r.bedtime_end||'').slice(0,10),d=unIso(k),sleep=mins(30,1080,'total_sleep_duration','total_sleep_time');
+      if(d==null||d>today()||d<today()-400||sleep==null||type&&type!=='long_sleep'&&!(type==='sleep'&&sleep>=120))return;
+      const rank=(type==='long_sleep'?1e4:0)+sleep;if(best[k]&&best[k][0]>=rank)return;
+      best[k]=[rank,[sleep,mins(0,600,'deep_sleep_duration','deep_sleep_time'),mins(0,600,'rem_sleep_duration','rem_sleep_time'),mins(0,600,'awake_time'),ok(g('average_hrv'),5,300),ok(g('lowest_heart_rate','lowest_resting_heart_rate'),25,150)]]})}
+  const got=Object.fromEntries(Object.entries(best).map(([k,v])=>[k,v[1]]));
+  if(!Object.keys(got).length)throw oops(_(`I found no nights from the last 400 days in there. Files I looked at: {0}. Tell Claude these names and it can adapt the reader.`,`No encontré noches de los últimos 400 días ahí. Archivos que revisé: {0}. Dile estos nombres a Claude para que adapte el lector.`,(seenF.length?seenF:list.map(base).filter(Boolean)).slice(0,5).join(', ')||_('none','ninguno')));
+  return got};
+
 /* a run file from a watch: GPX or TCX, reduced to 140 points of pace, pulse and height */
 const readTrack=async file=>{
   if(file.size>3e7)throw Error(_('That file is too big.','Ese archivo es demasiado grande.'));
   const x=new DOMParser().parseFromString(await file.text(),'application/xml'),all=(n,r=x)=>[...r.getElementsByTagNameNS('*',n)],one=(r,n)=>all(n,r)[0]?.textContent;let dist=0,pv=null;
   const tcx=all('Trackpoint'),src=tcx.length?tcx:all('trkpt');
-  let pts=src.map(p=>{const t=Date.parse(one(p,_('Time','Tiempo'))||one(p,'time')),e=parseFloat(one(p,'AltitudeMeters')??one(p,'ele')),hb=all('HeartRateBpm',p)[0],h=parseFloat(hb?one(hb,'Value'):one(p,'hr'));let m;
+  let pts=src.map(p=>{const t=Date.parse(one(p,'Time')||one(p,'time')),e=parseFloat(one(p,'AltitudeMeters')??one(p,'ele')),hb=all('HeartRateBpm',p)[0],h=parseFloat(hb?one(hb,'Value'):one(p,'hr'));let m;
     if(tcx.length)m=parseFloat(one(p,'DistanceMeters'));else{const a=[+p.getAttribute('lat'),+p.getAttribute('lon')].map(v=>v*Math.PI/180);if(pv){const q=Math.sin((a[0]-pv[0])/2)**2+Math.cos(a[0])*Math.cos(pv[0])*Math.sin((a[1]-pv[1])/2)**2;dist+=12742000*Math.asin(Math.min(1,Math.sqrt(q)))}pv=a;m=dist}
     return{t:t/1000,m,e,h}}).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.m));
   pts=pts.filter((p,i)=>!i||p.m>=pts[i-1].m&&p.t>=pts[i-1].t);
@@ -989,8 +1031,8 @@ const readTrack=async file=>{
   const h=ser('h',1),e=ser('e',10),st={p:p.map(v=>Math.round(v))};if(h)st.h=h;if(e)st.e=e;const D0=new Date(a.t*1000);
   return{km:Math.round(L/10)/100,sec:Math.round(sec),hr:h?Math.round(sum(h.map((v,i)=>v*p[i]))/sum(p)):null,date:iso(dn(D0.getFullYear(),D0.getMonth(),D0.getDate())),st}};
 
-const erase=async()=>{const keys=Object.keys(days);P={};days={};pend={};M=false;S.demo=false;S.draft='';save();try{localStorage.removeItem(MINE)}catch(e){}closeSheet();refresh(true);
-  if(db)try{await db.doc('me/profile').set({erased:true});for(const k of keys)await db.doc('days/'+k).delete()}catch(e){say(_('Some data could not be erased from your account. Open settings and try again.','Algunos datos no se pudieron borrar de tu cuenta. Abre ajustes e inténtalo de nuevo.'))}};
+const erase=async()=>{const keys=Object.keys(days);P={};days={};O={};pend={};M=false;S.demo=false;S.draft='';save();try{localStorage.removeItem(MINE)}catch(e){}closeSheet();refresh(true);
+  if(db)try{await db.doc('me/profile').set({erased:true});await db.doc('me/oura').delete();for(const k of keys)await db.doc('days/'+k).delete()}catch(e){say(_('Some data could not be erased from your account. Open settings and try again.','Algunos datos no se pudieron borrar de tu cuenta. Abre ajustes e inténtalo de nuevo.'))}};
 
 /* =====================================================================
    6. RENDER, MOTION, EVENTS
@@ -1074,6 +1116,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(!F)return;const
   else if(F.kind==='ses'&&k==='date'&&d!=null&&!F.edit){if(F.sp==='Lift')F={...F,...fillSes(d,'Lift'),min:F.min,rpe:F.rpe,hr:F.hr};drawSheet()}
   else if(F.kind==='ses'&&k==='sp'){F={...F,...fillSes(d??T,F.sp)};drawSheet()}
   else if(F.kind==='ses'&&k==='key'){F={...F,...fillSes(d??T,'Lift',F.key==='x'?'x':+F.key)};drawSheet()}
+  else if(t.id==='f-oura'&&t.files.length){const at=F;try{const got=await readOura([...t.files]);if(F!==at)return;F.got=got;err='';drawSheet()}catch(x){if(F===at){F.got=null;err='';drawSheet();fail(x.own?x.message:_('That file could not be read. Download it again from Oura and try once more.','No se pudo leer ese archivo. Descárgalo otra vez de Oura e inténtalo de nuevo.'),'f-oura')}}}
   else if(t.id==='f-file'&&t.files[0]){const at=F;try{const r=await readTrack(t.files[0]);if(F!==at)return;Object.assign(F,{km:r.km,time:FM.ms(r.sec),hr:r.hr??'',date:r.date,st:r.st});err='';drawSheet()}catch(x){if(F===at)fail(x.message||_('That file could not be read.','No se pudo leer ese archivo.'),'f-file')}}});
 let onTip=false;
 document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-tip]');if(t){tip(t.dataset.tip,e);onTip=true}else if(onTip){untip();onTip=false}});
