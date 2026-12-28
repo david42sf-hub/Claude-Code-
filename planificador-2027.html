@@ -5,7 +5,7 @@
 <title>Planificador 2027</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- La página no puede enviar nada a ningún sitio: todo se queda en este navegador. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; font-src data:; manifest-src blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; font-src data:; manifest-src blob: data:; worker-src 'self'">
 <!-- Modo app: a pantalla completa y con icono al añadirla a la pantalla de inicio. -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1091,6 +1091,7 @@ const newDay=()=>{if(today()!==seenDay&&!busy())render()};
 let prompter=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompter=e});
 if(navigator.standalone||matchMedia('(display-mode:standalone)').matches)$('binst').hidden=true;
 if(location.protocol==='https:'){const u=location.href.split(/[?#]/)[0],l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify({name:'Mi 2027',short_name:'Mi 2027',id:u,start_url:u,scope:u,display:'standalone',background_color:'#0d0b0c',theme_color:'#0d0b0c',lang:'es',icons:[{src:$('icon').href,sizes:'180x180',type:'image/png'}]})],{type:'application/manifest+json'}));document.head.append(l)}
+if(isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker?.register('sw.js').catch(()=>{});   // en la web, sw.js permite abrirla sin conexión
 setInterval(newDay,3e4);document.addEventListener('visibilitychange',()=>document.hidden||newDay());
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{S=clean(JSON.parse(e.newValue))}catch{return}drag=mv=sel=pend=null;undo=[];document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()}});
 let rz;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{
