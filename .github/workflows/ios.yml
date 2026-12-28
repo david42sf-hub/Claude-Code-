@@ -5,12 +5,20 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: app-ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   probar:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parte: calendario
+            pruebas: -only-testing:Mi2027Tests -only-testing:Mi2027UITests/FlowTests/testDragOnTheMonth -only-testing:Mi2027UITests/FlowTests/testDragOnTheYear
+          - parte: resto
+            pruebas: -skip-testing:Mi2027Tests -skip-testing:Mi2027UITests/FlowTests/testDragOnTheMonth -skip-testing:Mi2027UITests/FlowTests/testDragOnTheYear
     steps:
       - uses: actions/checkout@v4
       - name: Compilar y probar en el simulador
@@ -19,7 +27,7 @@ jobs:
           xcodebuild -version
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') or x['name'].startswith('iPhone 17')][-1])")
           set -o pipefail
-          xcodebuild test -project Mi2027.xcodeproj -scheme Mi2027 -destination "id=$ID" -parallel-testing-enabled YES -parallel-testing-worker-count 2 -resultBundlePath r.xcresult CODE_SIGNING_ALLOWED=NO > full.log 2>&1 || R=$?
+          xcodebuild test -project Mi2027.xcodeproj -scheme Mi2027 -destination "id=$ID" -parallel-testing-enabled NO ${{ matrix.pruebas }} -resultBundlePath r.xcresult CODE_SIGNING_ALLOWED=NO > full.log 2>&1 || R=$?
           grep -E "swift:[0-9:]+ (error|warning):|Test [Cc]ase.*(passed|failed)|\*\* " full.log | sort -u | head -80
           exit ${R:-0}
       - name: Sacar las fotos
@@ -30,7 +38,7 @@ jobs:
           tail -60 full.log > fotos/registro.txt
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: fotos, path: ios/fotos }
+        with: { name: "fotos-${{ matrix.parte }}", path: ios/fotos }
   compilar:
     runs-on: macos-15
     timeout-minutes: 25
