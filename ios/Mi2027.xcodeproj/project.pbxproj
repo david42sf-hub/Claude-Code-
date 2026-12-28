@@ -1,0 +1,409 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		A2027000000000000000001A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A20270000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = A20270000000000000000005;
+			remoteInfo = Mi2027;
+		};
+		A20270000000000000000019 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A20270000000000000000005;
+			targetProxy = A2027000000000000000001A;
+		};
+		A20270000000000000000025 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A20270000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = A20270000000000000000005;
+			remoteInfo = Mi2027;
+		};
+		A20270000000000000000024 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A20270000000000000000005;
+			targetProxy = A20270000000000000000025;
+		};
+		A20270000000000000000004 /* Mi2027-Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = "Mi2027-Info.plist";
+			sourceTree = "<group>";
+		};
+		A20270000000000000000006 /* Mi2027.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Mi2027.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A20270000000000000000007 /* Mi2027 */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Mi2027;
+			sourceTree = "<group>";
+		};
+		A20270000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A2027000000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20270000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20270000000000000000005 /* Mi2027 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A2027000000000000000000B;
+			buildPhases = (
+				A20270000000000000000008,
+				A2027000000000000000000A,
+				A20270000000000000000009,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A20270000000000000000007,
+			);
+			name = Mi2027;
+			productName = Mi2027;
+			productReference = A20270000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		A2027000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Mi2027-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mi 2027";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.mi2027.planificador;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A2027000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Mi2027-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mi 2027";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.mi2027.planificador;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A2027000000000000000000B /* Configuraciones de Mi2027 */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A2027000000000000000000C,
+				A2027000000000000000000D,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A20270000000000000000011 /* Mi2027Tests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = Mi2027Tests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A20270000000000000000012 /* Mi2027Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Mi2027Tests;
+			sourceTree = "<group>";
+		};
+		A20270000000000000000013 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20270000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20270000000000000000014 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20270000000000000000010 /* Mi2027Tests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20270000000000000000016;
+			buildPhases = (
+				A20270000000000000000013,
+				A20270000000000000000015,
+				A20270000000000000000014,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A20270000000000000000019,
+			);
+			fileSystemSynchronizedGroups = (
+				A20270000000000000000012,
+			);
+			name = Mi2027Tests;
+			productName = Mi2027Tests;
+			productReference = A20270000000000000000011;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A20270000000000000000017 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mi2027.planificador.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mi2027.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mi2027";
+			};
+			name = Debug;
+		};
+		A20270000000000000000018 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mi2027.planificador.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Mi2027.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Mi2027";
+			};
+			name = Release;
+		};
+		A20270000000000000000016 /* Configuraciones de Mi2027Tests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20270000000000000000017,
+				A20270000000000000000018,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A2027000000000000000001C /* Mi2027UITests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = Mi2027UITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A2027000000000000000001D /* Mi2027UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Mi2027UITests;
+			sourceTree = "<group>";
+		};
+		A2027000000000000000001E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20270000000000000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A2027000000000000000001F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A2027000000000000000001B /* Mi2027UITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20270000000000000000021;
+			buildPhases = (
+				A2027000000000000000001E,
+				A20270000000000000000020,
+				A2027000000000000000001F,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A20270000000000000000024,
+			);
+			fileSystemSynchronizedGroups = (
+				A2027000000000000000001D,
+			);
+			name = Mi2027UITests;
+			productName = Mi2027UITests;
+			productReference = A2027000000000000000001C;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A20270000000000000000022 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mi2027.planificador.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Mi2027;
+			};
+			name = Debug;
+		};
+		A20270000000000000000023 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mi2027.planificador.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Mi2027;
+			};
+			name = Release;
+		};
+		A20270000000000000000021 /* Configuraciones de Mi2027UITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20270000000000000000022,
+				A20270000000000000000023,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A20270000000000000000002 /* Principal */ = {
+			isa = PBXGroup;
+			children = (
+				A20270000000000000000007,
+				A20270000000000000000012,
+				A2027000000000000000001D,
+				A20270000000000000000004,
+				A20270000000000000000003,
+			);
+			sourceTree = "<group>";
+		};
+		A20270000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20270000000000000000006,
+				A20270000000000000000011,
+				A2027000000000000000001C,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A20270000000000000000027 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A20270000000000000000028 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A20270000000000000000026 /* Configuraciones del proyecto */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20270000000000000000027,
+				A20270000000000000000028,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A20270000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A20270000000000000000010 = {
+						TestTargetID = A20270000000000000000005;
+					};
+					A2027000000000000000001B = {
+						TestTargetID = A20270000000000000000005;
+					};
+				};
+			};
+			buildConfigurationList = A20270000000000000000026;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				es,
+				Base,
+			);
+			mainGroup = A20270000000000000000002;
+			productRefGroup = A20270000000000000000003;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A20270000000000000000005,
+				A20270000000000000000010,
+				A2027000000000000000001B,
+			);
+		};
+	};
+	rootObject = A20270000000000000000001;
+}

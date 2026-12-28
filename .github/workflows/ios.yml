@@ -1,0 +1,45 @@
+name: App de iPhone
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probar:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar en el simulador
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') or x['name'].startswith('iPhone 17')][-1])")
+          set -o pipefail
+          xcodebuild test -project Mi2027.xcodeproj -scheme Mi2027 -destination "id=$ID" -resultBundlePath r.xcresult CODE_SIGNING_ALLOWED=NO > full.log 2>&1 || R=$?
+          grep -E "error:|warning: .*swift|Test Case.*(passed|failed)|\*\* " full.log | sort -u | head -80
+          exit ${R:-0}
+      - name: Sacar las fotos
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p fotos && xcrun xcresulttool export attachments --path r.xcresult --output-path fotos || true
+          tail -60 full.log > fotos/registro.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos, path: ios/fotos }
+  compilar:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar para un iPhone real, sin firmar
+        working-directory: ios
+        run: |
+          xcodebuild build -project Mi2027.xcodeproj -scheme Mi2027 -configuration Release -destination generic/platform=iOS -derivedDataPath d CODE_SIGNING_ALLOWED=NO > b.log 2>&1 || { grep error: b.log | sort -u; exit 1; }
+          mkdir Payload && cp -R d/Build/Products/Release-iphoneos/Mi2027.app Payload/ && zip -qry Mi2027-sin-firmar.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: Mi2027-sin-firmar, path: ios/Mi2027-sin-firmar.ipa }
