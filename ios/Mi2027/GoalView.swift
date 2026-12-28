@@ -170,7 +170,11 @@ private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to
 struct GoalEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var name = "", start = "", goal = "", unit = "", error: String?
+    @State private var name = ""
+    @State private var start = ""
+    @State private var goal = ""
+    @State private var unit = ""
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
