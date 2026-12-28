@@ -89,6 +89,25 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["resumen"].label.hasPrefix("6 planes"), app.staticTexts["resumen"].label)
     }
 
+    func testMoveAndResizeOnTheBoard() {
+        launch("2027-01-05", ["-ejemplo"])
+        app.buttons["Tablero"].tap()
+        let note = app.staticTexts["Zapatillas nuevas antes de marzo"]
+        see(note)
+        let before = note.frame, grab = note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grab.press(forDuration: 0.05, thenDragTo: grab.withOffset(CGVector(dx: 60, dy: 180)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        sleep(1)
+        let moved = note.frame
+        XCTAssertEqual(moved.minX - before.minX, 60, accuracy: 12); XCTAssertEqual(moved.minY - before.minY, 180, accuracy: 12)
+        let handle = app.buttons["Cambiar tamaño"]
+        see(handle)
+        let h = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        h.press(forDuration: 0.05, thenDragTo: h.withOffset(CGVector(dx: 50, dy: 70)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        sleep(1); XCTAssertGreaterThan(note.frame.height, moved.height + 40); photo("15-tablero-movido")
+        app.buttons["Quitar"].tap(); XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        app.buttons["Deshacer"].firstMatch.tap(); see(note, "tras deshacer")
+    }
+
     func testBoardAndLightMode() {
         launch("2027-01-05", ["-ejemplo"])
         app.buttons["Tablero"].tap(); app.buttons["Añadir nota"].tap()

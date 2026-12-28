@@ -98,10 +98,10 @@ private struct BoardCard: View {
             .contentShape(.rect)
             .onTapGesture { if item.isNote && selected == item.id { editing = item.id } else { selected = item.id; if !isEditing { editing = nil } } }
             .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .global).onChanged { selected = item.id; shift = $0.translation }.onEnded { _ in place() }, including: isEditing ? .subviews : .all)
-            .overlay(alignment: .topTrailing) { if selected == item.id { control("xmark", "Quitar") {}.onTapGesture(perform: remove).offset(x: 14, y: -14) } }
+            .overlay(alignment: .topTrailing) { if selected == item.id { control("xmark", "Quitar").onTapGesture(perform: remove).offset(x: 14, y: -14) } }
             .overlay(alignment: .bottomTrailing) {
                 if selected == item.id {
-                    control("arrow.up.left.and.arrow.down.right", "Cambiar tamaño") {}.offset(x: 14, y: 14)
+                    control("arrow.up.left.and.arrow.down.right", "Cambiar tamaño").offset(x: 14, y: 14)
                         .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .global).onChanged { grow = $0.translation }.onEnded { _ in place() })
                 }
             }
@@ -124,7 +124,7 @@ private struct BoardCard: View {
             .background(Theme.panel2)
         } else if let i = item.image.flatMap(store.image) { Image(uiImage: i).resizable().scaledToFill() } else { Theme.panel2.overlay { Text("No se encuentra la imagen").font(.footnote).foregroundStyle(Theme.soft).padding(8) } }
     }
-    private func control(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    private func control(_ icon: String, _ label: String) -> some View {
         Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.bg).frame(width: 30, height: 30).background(Theme.ink, in: .circle).padding(7).contentShape(.rect)
             .accessibilityElement().accessibilityLabel(label).accessibilityAddTraits(.isButton)
     }
