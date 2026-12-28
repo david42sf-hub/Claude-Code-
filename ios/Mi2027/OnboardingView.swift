@@ -47,7 +47,7 @@ struct OnboardingView: View {
 
     private var scenery: some View {
         Canvas { ctx, s in
-            Art.moon(ctx, CGPoint(x: s.width - 24, y: 60), min(s.width * 0.2, 150))
+            Art.moon(ctx, CGPoint(x: s.width - 34, y: 112), min(s.width * 0.11, 80))
             Art.stars(ctx, CGRect(x: 0, y: s.height * 0.62, width: s.width, height: s.height * 0.26), count: 14)
             var g = ctx
             g.translateBy(x: s.width * 0.66, y: s.height - 60); g.scaleBy(x: 1.5, y: 1.5)

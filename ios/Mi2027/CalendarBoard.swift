@@ -191,7 +191,7 @@ struct TouchLayer: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var layer: TouchLayer
         private weak var active: UIGestureRecognizer?
-        private var origin = CGPoint.zero
+        private var origin = CGPoint.zero          // donde se apoyó el dedo
         init(_ layer: TouchLayer) { self.layer = layer }
 
         @objc func tapped(_ g: UITapGestureRecognizer) { layer.tap(g.location(in: g.view)) }
@@ -202,14 +202,16 @@ struct TouchLayer: UIViewRepresentable {
             case .began:
                 guard active == nil else { return }
                 // El arrastre empieza donde se apoyó el dedo, no donde el sistema lo reconoció.
-                var from = p
-                if let pan = g as? UIPanGestureRecognizer { let t = pan.translation(in: g.view); from = CGPoint(x: p.x - t.x, y: p.y - t.y) }
-                if layer.begin(from) { active = g; if from != p { layer.move(p) } }
+                if layer.begin(origin) { active = g; layer.move(p) }
             case .changed: if active === g { layer.move(p) }
             case .ended: if active === g { active = nil; layer.move(p); layer.end() }
             case .cancelled, .failed: if active === g { active = nil; layer.cancel() }
             default: break
             }
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if active == nil { origin = touch.location(in: g.view) }
+            return true
         }
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
             if active != nil { return false }

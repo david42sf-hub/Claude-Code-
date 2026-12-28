@@ -100,7 +100,7 @@ struct YearView: View {
                 ForEach(Kind.allCases) { k in Button { filter = .kind(k) } label: { Chip(on: filter == .kind(k)) { Image(systemName: k.symbol).font(.footnote); Text(k.name) } } }
             }
         }
-        .scrollIndicators(.hidden).scrollClipDisabled()
+        .scrollIndicators(.hidden).clipShape(.capsule)
     }
 
     private func routines(_ p: Planner) -> some View {
@@ -121,7 +121,7 @@ struct YearView: View {
                 }
             }
         }
-        .scrollIndicators(.hidden).scrollClipDisabled()
+        .scrollIndicators(.hidden).clipShape(.capsule)
     }
 }
 

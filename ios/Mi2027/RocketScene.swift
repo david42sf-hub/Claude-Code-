@@ -30,7 +30,7 @@ struct RocketScene: View, Animatable {
     private func draw(_ ctx: GraphicsContext, _ s: CGSize) {
         let wide = s.width > 560, r: CGFloat = wide ? 34 : 26, ground = s.height - 16, pad = CGPoint(x: wide ? 90 : 64, y: ground)
         let moon = CGPoint(x: s.width - r - 18, y: r + 20), end = CGPoint(x: moon.x - r - 14, y: moon.y + 6)
-        Art.stars(ctx, CGRect(x: 0, y: 4, width: s.width, height: s.height - 34), count: Int(s.width / 22))
+        Art.stars(ctx, CGRect(x: 8, y: 6, width: s.width - 16, height: s.height - 38), count: Int(s.width / 22))
         Art.moon(ctx, moon, r)
         Art.site(ctx, pad)
         ctx.stroke(Path { $0.move(to: CGPoint(x: -40, y: ground)); $0.addLine(to: CGPoint(x: s.width + 40, y: ground)) }, with: .color(Theme.select), lineWidth: 1.5)
