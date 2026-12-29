@@ -2,6 +2,8 @@
 
 Diario de trading personal para futuros operados en Tradovate: registra tus operaciones, calcula tus métricas y te ayuda a revisar cada día.
 
+> Este repositorio contiene además otra app independiente, [Mi journal](mi-journal/README.md), un journal personal para escribir por día.
+
 ## Qué incluye
 
 - **Panel**: resultado neto, tasa de acierto, factor de beneficio, expectativa, drawdown máximo, curva de capital, resultado por día y calendario mensual.

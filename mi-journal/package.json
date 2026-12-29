@@ -1,0 +1,38 @@
+{
+  "name": "mi-journal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Journal personal para escribir libremente por día. PWA sin servidor: los datos viven en el dispositivo.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@expo-google-fonts/literata": "^0.4.3",
+    "@expo-google-fonts/noto-emoji": "^0.4.8",
+    "@fontsource-variable/figtree": "^6.0.0",
+    "@fontsource-variable/literata": "^6.0.2",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "docx": "^9.22.0",
+    "fflate": "^0.8.4",
+    "pdfmake": "^0.3.16",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/pdfmake": "^0.3.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
