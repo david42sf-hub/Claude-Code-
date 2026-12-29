@@ -11,7 +11,7 @@ interface Props {
   onDay: (day: DayKey) => void
   /** Día abierto. */
   selected?: DayKey
-  /** Con `marked`, el calendario sirve para marcar varios días con texto. */
+  /** Con `marked`, el calendario sirve para marcar varios días con contenido. */
   marked?: Set<DayKey>
 }
 
@@ -29,9 +29,13 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
   const touch = useRef<{ x: number; y: number } | null>(null)
   const written = useLiveQuery(async () => {
     const days = await db.entries.where('date').between(grid[0], grid[41], true, true).toArray()
-    return new Set(days.filter(hasText).map((d) => d.date))
+    const photos = (await db.photos.where('date').between(grid[0], grid[41], true, true).keys()) as DayKey[]
+    return { text: new Set(days.filter(hasText).map((d) => d.date)), photos: new Set(photos) }
   }, [month])
-  const firstYear = useLiveQuery(async () => Number((await db.entries.orderBy('date').first())?.date.slice(0, 4)) || undefined)
+  const firstYear = useLiveQuery(async () => {
+    const first = [await db.entries.orderBy('date').first(), await db.photos.orderBy('date').first()]
+    return Math.min(...first.filter((d) => d !== undefined).map((d) => Number(d.date.slice(0, 4))))
+  })
 
   const [year, monthNumber] = month.split('-').map(Number)
   const thisYear = Number(today.slice(0, 4))
@@ -86,7 +90,9 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
         )}
         <div className="days-grid" key={month}>
         {grid.map((day) => {
-          const has = written?.has(day) ?? false
+          const text = written?.text.has(day) ?? false
+          const photos = written?.photos.has(day) ?? false
+          const has = text || photos
           const pressed = marked ? marked.has(day) : day === selected
           const classes = ['day']
           if (monthOf(day) !== month) classes.push('outside')
@@ -99,7 +105,7 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
               type="button"
               className={classes.join(' ')}
               data-day={day}
-              aria-label={`${longDate(day)}${has ? ', con texto' : ''}`}
+              aria-label={`${longDate(day)}${text ? ', con texto' : ''}${photos ? ', con fotos' : ''}`}
               aria-pressed={pressed}
               aria-current={day === today ? 'date' : undefined}
               disabled={!!marked && !has}

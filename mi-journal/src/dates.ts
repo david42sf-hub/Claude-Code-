@@ -58,6 +58,9 @@ export function dayMonthYear(key: DayKey): string {
   return `${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`
 }
 
+export const countDays = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`
+export const countPhotos = (n: number) => `${n} ${n === 1 ? 'foto' : 'fotos'}`
+
 /** 'Diciembre de 2026' */
 export function monthName(month: string): string {
   const [y, m] = month.split('-').map(Number)

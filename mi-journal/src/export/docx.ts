@@ -1,11 +1,11 @@
-import { AlignmentType, Document, Footer, HeadingLevel, Packer, PageNumber, Paragraph, TextRun } from 'docx'
-import type { Entry } from '../db'
+import { AlignmentType, Document, Footer, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, TextRun } from 'docx'
+import type { FullDay } from '.'
 import { longDate } from '../dates'
 import { printable } from './clean'
 
 const FONT = 'Georgia'
 
-export async function toDocx(days: Entry[]): Promise<Uint8Array> {
+export async function toDocx(days: FullDay[]): Promise<Uint8Array> {
   const children = days.flatMap((day, i) => [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
@@ -16,6 +16,19 @@ export async function toDocx(days: Entry[]): Promise<Uint8Array> {
     ...printable(day.text)
       .split('\n')
       .map((line) => new Paragraph({ children: [new TextRun(line)] })),
+    ...day.photos.map((p) => {
+      const scale = Math.min(1, 600 / p.width, 700 / p.height)
+      return new Paragraph({
+        spacing: { before: 200, line: 240 },
+        children: [
+          new ImageRun({
+            type: 'jpg',
+            data: p.bytes,
+            transformation: { width: Math.round(p.width * scale), height: Math.round(p.height * scale) },
+          }),
+        ],
+      })
+    }),
   ])
   const doc = new Document({
     title: 'Mi journal',

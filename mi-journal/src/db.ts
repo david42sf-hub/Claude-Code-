@@ -8,15 +8,47 @@ export interface Entry {
   updatedAt: number
 }
 
-export const db = new Dexie('mi-journal') as Dexie & { entries: EntityTable<Entry, 'date'> }
+/** Una foto de un día, siempre en JPEG. Se guarda en la misma base del dispositivo que los textos. */
+export interface Photo {
+  id: string
+  date: DayKey
+  width: number
+  height: number
+  bytes: Uint8Array
+  createdAt: number
+}
+
+/** Un día con contenido: texto, fotos o las dos cosas. */
+export interface Day extends Entry {
+  photoCount: number
+}
+
+export const db = new Dexie('mi-journal') as Dexie & {
+  entries: EntityTable<Entry, 'date'>
+  photos: EntityTable<Photo, 'id'>
+}
 db.version(1).stores({ entries: 'date' })
+db.version(2).stores({ entries: 'date', photos: 'id, date' })
 
 export const hasText = (e: { text: string } | undefined | null): boolean => !!e && e.text.trim() !== ''
 
-/** Todos los días con texto, del más antiguo al más reciente. */
-export async function allDays(): Promise<Entry[]> {
-  return (await db.entries.orderBy('date').toArray()).filter(hasText)
+/** Todos los días con texto o fotos, del más antiguo al más reciente. */
+export function allDays(): Promise<Day[]> {
+  return db.transaction('r', db.entries, db.photos, async () => {
+    const counts = new Map<DayKey, number>()
+    for (const date of (await db.photos.orderBy('date').keys()) as DayKey[]) counts.set(date, (counts.get(date) ?? 0) + 1)
+    const days: Day[] = []
+    for (const entry of await db.entries.orderBy('date').toArray()) {
+      const photoCount = counts.get(entry.date) ?? 0
+      if (hasText(entry) || photoCount) days.push({ ...entry, photoCount })
+      counts.delete(entry.date)
+    }
+    for (const [date, photoCount] of counts) days.push({ date, text: '', createdAt: 0, updatedAt: 0, photoCount })
+    return days.sort((a, b) => (a.date < b.date ? -1 : 1))
+  })
 }
+
+export const photosOf = (date: DayKey): Promise<Photo[]> => db.photos.where('date').equals(date).sortBy('createdAt')
 
 export function saveDay(date: DayKey, text: string): Promise<void> {
   return db.transaction('rw', db.entries, async () => {
@@ -30,22 +62,31 @@ export function saveDay(date: DayKey, text: string): Promise<void> {
   })
 }
 
-/** Borra un día y devuelve lo que había, para poder deshacerlo. */
-export function deleteDay(date: DayKey): Promise<Entry | undefined> {
-  return db.transaction('rw', db.entries, async () => {
-    const before = await db.entries.get(date)
+export interface RemovedDay {
+  entry: Entry | undefined
+  photos: Photo[]
+}
+
+/** Borra un día con sus fotos y devuelve lo que había, para poder deshacerlo. */
+export function deleteDay(date: DayKey): Promise<RemovedDay> {
+  return db.transaction('rw', db.entries, db.photos, async () => {
+    const removed = { entry: await db.entries.get(date), photos: await photosOf(date) }
     await db.entries.delete(date)
-    return before
+    await db.photos.bulkDelete(removed.photos.map((p) => p.id))
+    return removed
   })
 }
 
 /** Devuelve un día borrado. Si entretanto se escribió algo nuevo ahí, conserva las dos cosas. */
-export function undeleteDay(entry: Entry): Promise<void> {
-  return db.transaction('rw', db.entries, async () => {
-    const now = await db.entries.get(entry.date)
-    await db.entries.put(
-      hasText(now) ? { ...entry, text: joinTexts(entry.text, now!.text), updatedAt: Date.now() } : entry,
-    )
+export function undeleteDay({ entry, photos }: RemovedDay): Promise<void> {
+  return db.transaction('rw', db.entries, db.photos, async () => {
+    if (entry) {
+      const now = await db.entries.get(entry.date)
+      await db.entries.put(
+        hasText(now) ? { ...entry, text: joinTexts(entry.text, now!.text), updatedAt: Date.now() } : entry,
+      )
+    }
+    await db.photos.bulkPut(photos)
   })
 }
 

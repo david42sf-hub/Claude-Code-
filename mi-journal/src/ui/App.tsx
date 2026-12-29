@@ -3,16 +3,20 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { flush } from '../autosave'
 import { deleteDay, undeleteDay } from '../db'
 import { addDays, longDate, monthOf, todayKey, type DayKey } from '../dates'
+import { keepLook, paint, savedLook } from '../looks'
 import { termsOf } from '../search'
 import { BackupDialog } from './BackupDialog'
+import { Art } from './Art'
 import { Calendar } from './Calendar'
 import { Editor } from './Editor'
 import { ExportDialog } from './ExportDialog'
 import { Icon } from './Icon'
+import { LookDialog } from './LookDialog'
+import { ImportDialog } from './ImportDialog'
 import { Modal } from './Modal'
 import { SearchResults } from './SearchResults'
 
-interface Toast {
+export interface Toast {
   text: string
   action?: string
   run?: () => Promise<void>
@@ -23,7 +27,8 @@ export function App() {
   const [{ date, dir }, setOpen] = useState<{ date: DayKey; dir: number }>({ date: today, dir: 0 })
   const [month, setMonth] = useState(monthOf(today))
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState<'descargar' | 'copia' | 'borrar' | null>(null)
+  const [look, setLook] = useState(savedLook)
+  const [dialog, setDialog] = useState<'importar' | 'descargar' | 'copia' | 'temas' | 'borrar' | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const sheet = useRef<HTMLElement>(null)
 
@@ -62,19 +67,14 @@ export function App() {
     return () => clearTimeout(timer)
   }, [toast])
 
-  // Cada mes tiñe la app de su color (los tonos están en styles.css).
-  useEffect(() => {
-    document.documentElement.dataset.month = month.slice(5)
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--bar')
-    document.querySelectorAll('meta[name=theme-color]').forEach((m) => m.setAttribute('content', color))
-  }, [month])
+  useEffect(() => paint(look, month), [look, month])
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW()
 
-  async function openDialog(which: 'descargar' | 'copia') {
+  async function openDialog(which: 'importar' | 'descargar' | 'copia') {
     if (await flush()) setDialog(which)
     else setToast({ text: 'Lo último que escribiste aún no se ha podido guardar.' })
   }
@@ -84,14 +84,13 @@ export function App() {
     try {
       await flush()
       const removed = await deleteDay(date)
-      if (!removed) return
       setToast({
-        text: `Borrado: ${longDate(removed.date).toLowerCase()}`,
+        text: `Borrado: ${longDate(date).toLowerCase()}`,
         action: 'Deshacer',
         run: async () => {
           await flush()
           await undeleteDay(removed)
-          openDay(removed.date)
+          openDay(date)
         },
       })
     } catch (e) {
@@ -118,11 +117,17 @@ export function App() {
       <aside className="cover">
         <p className="brand">Mi journal</p>
         <div className="cover-actions">
+          <button type="button" onClick={() => void openDialog('importar')}>
+            <Icon name="upload" /> Importar
+          </button>
           <button type="button" onClick={() => void openDialog('descargar')}>
-            <Icon name="download" /> <span>Descargar</span>
+            <Icon name="download" /> Descargar
           </button>
           <button type="button" onClick={() => void openDialog('copia')}>
-            <Icon name="shield" /> <span>Copia<span className="wide"> de seguridad</span></span>
+            <Icon name="shield" /> Copia
+          </button>
+          <button type="button" onClick={() => setDialog('temas')}>
+            <Icon name="palette" /> Temas
           </button>
         </div>
         <div className="search" role="search">
@@ -158,6 +163,7 @@ export function App() {
             }}
           />
         )}
+        <Art look={look} />
       </aside>
 
       <main ref={sheet}>
@@ -172,15 +178,26 @@ export function App() {
             <Icon name="right" />
           </button>
         </nav>
-        <Editor key={date} date={date} dir={dir} terms={terms} onDelete={() => setDialog('borrar')} />
+        <Editor key={date} date={date} dir={dir} terms={terms} onDelete={() => setDialog('borrar')} onToast={setToast} />
       </main>
 
+      {dialog === 'importar' && <ImportDialog onClose={() => setDialog(null)} />}
       {dialog === 'descargar' && <ExportDialog date={date} onClose={() => setDialog(null)} />}
       {dialog === 'copia' && <BackupDialog onClose={() => setDialog(null)} />}
+      {dialog === 'temas' && (
+        <LookDialog
+          look={look}
+          onLook={(next) => {
+            setLook(next)
+            keepLook(next)
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'borrar' && (
         <Modal title="¿Borrar este día?" small onClose={() => setDialog(null)}>
           <div className="modal-body">
-            <p>Se borrará todo lo escrito el {longDate(date).toLowerCase()}. Podrás deshacerlo justo después.</p>
+            <p>Se borrará todo lo del {longDate(date).toLowerCase()}, también sus fotos si las tiene. Podrás deshacerlo justo después.</p>
           </div>
           <footer>
             <button type="button" className="secondary" onClick={() => setDialog(null)}>Cancelar</button>

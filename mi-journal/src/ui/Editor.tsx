@@ -1,10 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { edit, flush, isStale, resetStatus, unsavedText, useSaveStatus } from '../autosave'
-import { db, hasText } from '../db'
+import { db, hasText, photosOf } from '../db'
 import { longDate, monthName, weekday, type DayKey } from '../dates'
+import { addPhotos } from '../photos'
 import { pieces } from '../search'
+import type { Toast } from './App'
 import { Icon } from './Icon'
+import { Photos } from './Photos'
 
 interface Props {
   date: DayKey
@@ -12,17 +15,40 @@ interface Props {
   dir: number
   terms: string[]
   onDelete: () => void
+  onToast: (toast: Toast) => void
 }
 
 /** La hoja de un día. Se monta de nuevo (key) cada vez que se abre otro. */
-export function Editor({ date, dir, terms, onDelete }: Props) {
+export function Editor({ date, dir, terms, onDelete, onToast }: Props) {
   // null = aún no se sabe qué hay en ese día; hasta entonces no se puede escribir encima.
   const [text, setText] = useState<string | null>(() => unsavedText(date) ?? null)
   const area = useRef<HTMLTextAreaElement>(null)
   const under = useRef<HTMLDivElement>(null)
   const status = useSaveStatus()
   const entry = useLiveQuery(async () => (await db.entries.get(date)) ?? null, [date])
+  const photos = useLiveQuery(() => photosOf(date), [date]) ?? []
+  const [adding, setAdding] = useState(false)
+  const [over, setOver] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
   const ready = text !== null
+
+  const write = (next: string) => {
+    setText(next)
+    edit(date, next)
+  }
+
+  async function add(files: File[]) {
+    if (files.length === 0) return
+    setAdding(true)
+    try {
+      const { failed } = await addPhotos(date, files)
+      if (failed.length) onToast({ text: `No se ${failed.length === 1 ? 'pudo abrir' : 'pudieron abrir'} ${failed.join(', ')}. Prueba con JPG o PNG.` })
+    } catch (e) {
+      console.error(e)
+      onToast({ text: 'No se pudieron guardar todas las fotos. Puede que falte espacio en el dispositivo.' })
+    }
+    setAdding(false)
+  }
 
   useEffect(() => {
     if (entry === undefined || unsavedText(date) !== undefined) return
@@ -59,7 +85,22 @@ export function Editor({ date, dir, terms, onDelete }: Props) {
 
   const saved = status === 'saved' || (status === 'idle' && hasText(entry))
   return (
-    <article className="sheet" style={{ '--dir': dir } as CSSProperties}>
+    <article
+      className={over ? 'sheet over' : 'sheet'}
+      style={{ '--dir': dir } as CSSProperties}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        setOver(false)
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        void add([...e.dataTransfer.files])
+      }}
+    >
       <div className="sheet-head">
         <h1>
           <span className="sr">{longDate(date)}</span>
@@ -82,11 +123,34 @@ export function Editor({ date, dir, terms, onDelete }: Props) {
               </>
             ) : null}
           </p>
-          <button type="button" className="quiet" onClick={onDelete} disabled={!text?.trim()}>
-            <Icon name="trash" /> Borrar día
-          </button>
+          <div className="tools">
+            <button type="button" className="quiet" onClick={() => picker.current!.click()} disabled={adding}>
+              <Icon name="image" /> {adding ? 'Guardando…' : 'Añadir foto'}
+            </button>
+            <button type="button" className="quiet" onClick={onDelete} disabled={!text?.trim() && photos.length === 0}>
+              <Icon name="trash" /> Borrar<span className="wide"> día</span>
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              aria-label="Fotos"
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])]
+                e.target.value = ''
+                void add(files)
+              }}
+            />
+          </div>
         </div>
       </div>
+      <Photos
+        photos={photos}
+        onToast={onToast}
+        onText={(t) => write(text?.trim() ? `${text.trimEnd()}\n\n${t}` : t)}
+      />
       <div className="paper">
         {/* Copia invisible del texto: da el alto a la hoja y resalta lo buscado. */}
         <div className="under" ref={under} aria-hidden="true">
@@ -99,9 +163,13 @@ export function Editor({ date, dir, terms, onDelete }: Props) {
           value={text ?? ''}
           readOnly={!ready}
           autoCapitalize="sentences"
-          onChange={(e) => {
-            setText(e.target.value)
-            edit(date, e.target.value)
+          onChange={(e) => write(e.target.value)}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
+            // Al copiar de Word u otra app también viene el texto: entonces manda el texto.
+            if (files.length === 0 || e.clipboardData.types.includes('text/plain')) return
+            e.preventDefault()
+            void add(files)
           }}
           onBlur={() => void flush()}
         />

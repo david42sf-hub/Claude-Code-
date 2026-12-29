@@ -4,15 +4,19 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyRestore, parseBackup, planRestore, toBackup, type Choice } from '../src/backup'
 import { addDays, addMonths, isDayKey, longDate, monthGrid, toKey } from '../src/dates'
-import { allDays, db, deleteDay, joinTexts, saveDay, undeleteDay, type Entry } from '../src/db'
+import { allDays, db, deleteDay, joinTexts, saveDay, undeleteDay, type Photo } from '../src/db'
 import { baseName, exportDays, fileName, pick, toCsv, toMd, toTxt } from '../src/export'
 import { readCoverage } from '../src/export/cmap'
 import { search } from '../src/search'
 
-const day = (date: string, text: string): Entry => ({ date, text, createdAt: 1, updatedAt: 1 })
+const day = (date: string, text: string, photos: Photo[] = []) => ({ date, text, createdAt: 1, updatedAt: 1, photos, photoCount: photos.length })
+const photo = (id: string, date: string): Photo => ({ id, date, width: 4, height: 3, createdAt: 5, bytes: new Uint8Array([0xff, 0xd8, 1, 2, 250]) })
 const textOf = async (date: string) => (await db.entries.get(date))?.text
 
-beforeEach(() => db.entries.clear())
+beforeEach(async () => {
+  await db.entries.clear()
+  await db.photos.clear()
+})
 
 describe('fechas', () => {
   it('usa la fecha local, también cerca de medianoche', () => {
@@ -71,6 +75,14 @@ describe('borrar y deshacer', () => {
   })
 })
 
+it('borrar un día se lleva sus fotos y deshacer las devuelve', async () => {
+  await db.photos.add(photo('p', '2026-01-01'))
+  const gone = await deleteDay('2026-01-01')
+  expect(await allDays()).toEqual([])
+  await undeleteDay(gone)
+  expect((await allDays())[0]).toMatchObject({ date: '2026-01-01', text: '', photoCount: 1 })
+})
+
 describe('descargas', () => {
   const days = [day('2025-12-31', 'a'), day('2026-01-05', 'uno\ndos\n\ntres "x", ñ'), day('2026-02-01', 'c')]
   it('elige los días', () => {
@@ -101,6 +113,13 @@ describe('descargas', () => {
     expect(Object.keys(files)).toEqual(['journal_2025-12-31.txt', 'journal_2026-01-05.txt', 'journal_2026-02-01.txt'])
     expect(strFromU8(files['journal_2026-01-05.txt'])).toContain('ñ')
   })
+  it('los formatos de solo texto llevan las fotos aparte en el ZIP', async () => {
+    await db.photos.add(photo('p', '2026-01-05'))
+    const { blob } = await exportDays([day('2026-01-05', 'x', [photo('p', '2026-01-05')])], 'j', 'md', true)
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()))
+    expect(Object.keys(files)).toEqual(['journal_2026-01-05.md', 'fotos/journal_2026-01-05_1.jpg'])
+    expect(strFromU8(files['journal_2026-01-05.md'])).toContain('![Foto 1](fotos/journal_2026-01-05_1.jpg)')
+  })
   it('sabe qué letras dibuja la fuente del PDF', () => {
     const load = (f: string) => {
       const b = readFileSync(`node_modules/${f}`)
@@ -114,9 +133,33 @@ describe('descargas', () => {
 })
 
 describe('copia de seguridad', () => {
-  it('va y vuelve igual', () => {
-    const days = [{ date: '2026-01-05', text: 'mañana\n  "así" 😀', createdAt: 1000, updatedAt: 2000 }]
-    expect(parseBackup(toBackup(days))).toEqual({ days, unreadable: 0 })
+  it('va y vuelve igual, con sus fotos', async () => {
+    const p = photo('p1', '2026-01-05')
+    await db.photos.add(p)
+    await db.entries.add({ date: '2026-01-05', text: 'mañana\n  "así" 😀', createdAt: 1000, updatedAt: 2000 })
+    await db.photos.add(photo('p2', '2026-01-06')) // un día solo con fotos
+    const file = parseBackup(await (await toBackup(await allDays())).text())
+    expect(file.unreadable).toBe(0)
+    expect(file.days[0]).toEqual({ date: '2026-01-05', text: 'mañana\n  "así" 😀', createdAt: 1000, updatedAt: 2000, photos: [p] })
+    expect(file.days[1].photos).toEqual([photo('p2', '2026-01-06')])
+    expect((await planRestore(file.days)).same).toBe(2)
+  })
+  it('añade las fotos que faltan sin quitar ninguna, y se puede deshacer', async () => {
+    await saveDay('2026-01-01', 'a')
+    await saveDay('2026-01-02', 'actual')
+    await db.photos.add(photo('mía', '2026-01-02'))
+    const plan = await planRestore([
+      day('2026-01-01', 'a', [photo('n1', '2026-01-01')]),
+      day('2026-01-02', 'archivo', [photo('n2', '2026-01-02'), photo('mía', '2026-01-02')]),
+    ])
+    expect([plan.photosOnly.length, plan.conflicts.length]).toEqual([1, 1])
+    const r = await applyRestore(plan, new Map([['2026-01-02', 'reemplazar']]))
+    expect(r.photos).toBe(2)
+    expect((await db.photos.toCollection().primaryKeys()).sort()).toEqual(['mía', 'n1', 'n2'])
+    expect(await db.entries.get('2026-01-02')).not.toHaveProperty('photos')
+    await r.undo()
+    expect(await db.photos.toCollection().primaryKeys()).toEqual(['mía'])
+    expect(await textOf('2026-01-02')).toBe('actual')
   })
   it('rechaza archivos ajenos y cuenta lo que no entiende', () => {
     expect(() => parseBackup('hola')).toThrow('JSON')

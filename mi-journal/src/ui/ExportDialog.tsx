@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { allDays } from '../db'
-import { capitalize, isDayKey, longDate, monthName, monthOf, todayKey, type DayKey } from '../dates'
-import { baseName, exportDays, fileName, FORMATS, pick, type Format, type Selection } from '../export'
+import { capitalize, countDays, countPhotos, isDayKey, longDate, monthName, monthOf, todayKey, type DayKey } from '../dates'
+import { baseName, exportDays, fileName, FORMATS, isPlain, pick, type Format, type Selection } from '../export'
 import { saveFile, SaveError } from '../save'
 import { Calendar } from './Calendar'
 import { Modal } from './Modal'
@@ -15,8 +15,6 @@ const KINDS: { id: Selection['kind']; label: string }[] = [
   { id: 'anio', label: 'Un año' },
   { id: 'todo', label: 'Todo' },
 ]
-
-export const countDays = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`
 
 export function ExportDialog({ date, onClose }: { date: DayKey; onClose: () => void }) {
   const days = useLiveQuery(allDays)
@@ -53,17 +51,20 @@ export function ExportDialog({ date, onClose }: { date: DayKey; onClose: () => v
   const chosen = pick(days ?? [], selection)
   const backwards = kind === 'rango' && from > to
   const incomplete = kind === 'rango' && !(isDayKey(from) && isDayKey(to))
-  const asZip = zip && chosen.length > 1
+  const photos = chosen.reduce((n, d) => n + d.photoCount, 0)
+  const loose = photos > 0 && isPlain(format)
+  const canZip = chosen.length > 1 || loose
+  const asZip = zip && canZip
   const base = baseName(chosen, selection)
 
   let note: string
   if (!days) note = 'Leyendo tus días…'
-  else if (days.length === 0) note = 'Todavía no hay nada escrito.'
+  else if (days.length === 0) note = 'Todavía no hay nada guardado.'
   else if (incomplete) note = 'Elige las dos fechas del rango.'
   else if (backwards) note = 'La fecha inicial es posterior a la final.'
   else if (kind === 'marcados' && marked.size === 0) note = 'Marca uno o más días con punto.'
-  else if (chosen.length === 0) note = kind === 'dia' ? 'El día abierto está en blanco.' : 'No hay días con texto en esas fechas.'
-  else note = `${countDays(chosen.length)} con texto`
+  else if (chosen.length === 0) note = kind === 'dia' ? 'El día abierto está en blanco.' : 'No hay nada guardado en esas fechas.'
+  else note = countDays(chosen.length) + (photos ? `, ${countPhotos(photos)}` : '')
 
   async function run() {
     setMessage(null)
@@ -165,7 +166,7 @@ export function ExportDialog({ date, onClose }: { date: DayKey; onClose: () => v
               ))}
             </div>
           </fieldset>
-          {chosen.length > 1 && !backwards && (
+          {canZip && !backwards && (
             <fieldset>
               <legend>Cómo</legend>
               <div className="chips">
@@ -178,6 +179,9 @@ export function ExportDialog({ date, onClose }: { date: DayKey; onClose: () => v
                   <span>ZIP con un archivo por día</span>
                 </label>
               </div>
+              {loose && (
+                <p className="hint">Este formato es solo texto: las fotos van en una carpeta dentro del ZIP. En un solo archivo no se incluyen.</p>
+              )}
             </fieldset>
           )}
         </div>

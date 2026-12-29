@@ -1,21 +1,4 @@
-/**
- * Entrega un archivo a la persona. En la web normal es una descarga corriente; dentro de Claude
- * la página no puede descargar por su cuenta y hay que pedírselo al visor, que muestra una confirmación.
- */
-interface ClaudeDownloads {
-  save(file: { filename: string; data: Blob }): Promise<{ status: string }>
-}
-declare global {
-  interface Window {
-    claude?: { use(name: 'downloads'): Promise<ClaudeDownloads | null> }
-  }
-}
-
-const inClaude = import.meta.env.MODE === 'claude'
-// Se pide al abrir para que ya esté lista al pulsar «Descargar».
-const viewer: Promise<ClaudeDownloads | null> = inClaude
-  ? Promise.resolve(window.claude?.use('downloads') ?? null).catch(() => null)
-  : Promise.resolve(null)
+import { downloads as viewer, inClaude } from './claude'
 
 /** Error cuyo mensaje se puede enseñar tal cual. */
 export class SaveError extends Error {}
@@ -28,6 +11,10 @@ const REASONS: Record<string, string> = {
   too_large: 'El archivo es demasiado grande. Prueba con menos días.',
 }
 
+/**
+ * Entrega un archivo a la persona. En la web normal es una descarga corriente; dentro de Claude
+ * la página no puede descargar por su cuenta y hay que pedírselo al visor, que puede pedir confirmación.
+ */
 export async function saveFile(blob: Blob, name: string): Promise<void> {
   if (inClaude) {
     const downloads = await viewer

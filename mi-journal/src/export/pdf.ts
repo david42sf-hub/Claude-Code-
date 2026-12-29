@@ -4,7 +4,8 @@ import emojiUrl from '@expo-google-fonts/noto-emoji/400Regular/NotoEmoji_400Regu
 import symbolsUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url'
 import pdfMake from 'pdfmake/build/pdfmake'
 import type { Content } from 'pdfmake/interfaces'
-import type { Entry } from '../db'
+import { toBase64 } from '../bytes'
+import type { FullDay } from '.'
 import { longDate } from '../dates'
 import { printable } from './clean'
 import { readCoverage } from './cmap'
@@ -30,9 +31,9 @@ function loadFace(name: string, normal: string, bold = normal): Promise<Face> {
       }
       const [n, b] = await Promise.all([get(normal), normal === bold ? null : get(bold)])
       const vfs: Record<string, { data: string; encoding: 'base64' }> = {
-        [`${name}.ttf`]: { data: base64(n), encoding: 'base64' },
+        [`${name}.ttf`]: { data: toBase64(new Uint8Array(n)), encoding: 'base64' },
       }
-      if (b) vfs[`${name}-Bold.ttf`] = { data: base64(b), encoding: 'base64' }
+      if (b) vfs[`${name}-Bold.ttf`] = { data: toBase64(new Uint8Array(b)), encoding: 'base64' }
       pdfMake.addVirtualFileSystem(vfs)
       pdfMake.addFonts({ [name]: { normal: `${name}.ttf`, bold: b ? `${name}-Bold.ttf` : `${name}.ttf` } })
       return { name, covers: readCoverage(n) }
@@ -41,13 +42,6 @@ function loadFace(name: string, normal: string, bold = normal): Promise<Face> {
     face.catch(() => loaded.delete(name))
   }
   return face
-}
-
-function base64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer)
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
 }
 
 const graphemes = new Intl.Segmenter('es', { granularity: 'grapheme' })
@@ -85,7 +79,7 @@ export async function createPdfMaker(onMissing: (chars: string[]) => void) {
   const main = await loadFace('Literata', regularUrl, boldUrl)
   let extra: Face[] = []
 
-  return async (days: Entry[]): Promise<Uint8Array> => {
+  return async (days: FullDay[]): Promise<Uint8Array> => {
     const texts = days.map((d) => printable(d.text.normalize('NFC')).replace(/\t/g, '    '))
     if (extra.length === 0 && texts.some((t) => [...t].some((c) => c !== '\n' && !main.covers(c.codePointAt(0)!)))) {
       extra = await Promise.all([loadFace('NotoEmoji', emojiUrl), loadFace('DejaVu', symbolsUrl)])
@@ -107,6 +101,13 @@ export async function createPdfMaker(onMissing: (chars: string[]) => void) {
           const margin: [number, number, number, number] = [0, n === 0 ? -KEEP : 0, 0, 0]
           return { text: line === '' ? ' ' : runsOf(line, main, extra, missing), ...BODY, margin, preserveLeadingSpaces: true }
         }),
+        ...day.photos.map(
+          (p): Content => ({
+            image: `data:image/jpeg;base64,${toBase64(p.bytes)}`,
+            width: Math.min(455, p.width * 0.75, (560 * p.width) / p.height),
+            margin: [0, 14, 0, 0],
+          }),
+        ),
       ]
     })
 

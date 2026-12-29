@@ -1,0 +1,103 @@
+/* Cada tema cambia colores (vía --h y --c, o a mano), letra de los títulos y dibujo de la portada. */
+@font-face { font-family: 'Anton'; src: url('@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Playfair'; src: url('@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'JetBrains'; src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+
+:root, .look {
+  --display: var(--ui); --display-weight: 800; --display-gap: -.055em; --names-gap: -.035em; --caps: none;
+}
+/* Tonos del dibujo, de más cercano a la portada a más vivo. */
+.art { --a1: color-mix(in oklab, var(--cover), var(--cover-up) 60%); --a2: var(--cover-up); --a3: var(--dot); }
+
+:root[data-look='camino'], .look[data-look='camino'] {
+  --h: 215; --c: .05;
+  --cover: light-dark(oklch(.3 .05 215), oklch(.23 .038 215));
+  --cover-up: light-dark(oklch(.38 .055 215), oklch(.31 .045 215));
+  --on-day: oklch(.3 .05 215);
+  --dot: oklch(.84 .1 55);
+  --accent: light-dark(oklch(.52 .14 38), oklch(.8 .11 50));
+  --on-accent: light-dark(#fff, oklch(.25 .06 40));
+  --mark: light-dark(oklch(.9 .07 60), oklch(.45 .08 45));
+  --display: var(--text); --display-weight: 700; --display-gap: -.05em; --names-gap: -.025em;
+}
+:root[data-look='apertura'] { color-scheme: dark; }
+:root[data-look='apertura'], .look[data-look='apertura'] {
+  --h: 165; --c: .02;
+  --cover: oklch(.185 .014 165); --cover-up: oklch(.27 .02 165);
+  --on-day: oklch(.2 .03 165);
+  --cover-ink: oklch(.95 .02 165); --cover-soft: oklch(.76 .035 165);
+  --dot: oklch(.83 .14 158);
+  --sheet: oklch(.225 .013 165);
+  --accent: oklch(.83 .14 158); --on-accent: oklch(.22 .05 160);
+  --mark: oklch(.44 .09 158);
+  --display: 'JetBrains', ui-monospace, monospace; --display-weight: 700; --display-gap: -.08em; --names-gap: -.05em;
+}
+:root[data-look='ring'], .look[data-look='ring'] {
+  --h: 25; --c: .02;
+  --cover: light-dark(oklch(.22 .012 25), oklch(.17 .01 25)); --cover-up: light-dark(oklch(.32 .016 25), oklch(.27 .014 25));
+  --on-day: oklch(.5 .2 27);
+  --cover-soft: oklch(.8 .015 25);
+  --dot: oklch(.74 .16 25);
+  --accent: light-dark(oklch(.54 .215 27), oklch(.72 .18 25)); --on-accent: light-dark(#fff, oklch(.2 .05 25));
+  --mark: light-dark(oklch(.89 .07 25), oklch(.42 .13 25));
+  --display: 'Anton', Impact, sans-serif; --display-weight: 400; --display-gap: -.01em; --names-gap: .01em; --caps: uppercase;
+}
+:root[data-look='fe'], .look[data-look='fe'] {
+  --h: 250; --c: .06;
+  --cover: light-dark(oklch(.89 .045 238), oklch(.26 .06 258)); --cover-up: light-dark(oklch(.945 .03 230), oklch(.34 .07 256));
+  --cover-ink: light-dark(oklch(.3 .085 258), oklch(.97 .015 240));
+  --cover-soft: light-dark(oklch(.42 .07 255), oklch(.83 .05 240));
+  --on-day: light-dark(#fff, oklch(.28 .08 258));
+  --dot: light-dark(oklch(.49 .11 62), oklch(.88 .1 88));
+  --accent: light-dark(oklch(.47 .12 255), oklch(.87 .1 88)); --on-accent: light-dark(#fff, oklch(.27 .06 80));
+  --mark: light-dark(oklch(.92 .08 90), oklch(.45 .08 85));
+  --display: var(--text); --display-weight: 400; --display-gap: -.05em; --names-gap: -.02em;
+}
+:root[data-look='tradicion'], .look[data-look='tradicion'] {
+  --h: 158; --c: .05;
+  --cover: light-dark(oklch(.29 .05 160), oklch(.225 .04 160)); --cover-up: light-dark(oklch(.36 .055 160), oklch(.3 .045 160));
+  --on-day: oklch(.29 .05 160);
+  --cover-soft: oklch(.83 .055 95);
+  --dot: oklch(.84 .1 88);
+  --sheet: light-dark(oklch(.993 .006 95), oklch(.2 .012 150));
+  --accent: light-dark(oklch(.4 .075 160), oklch(.84 .09 88)); --on-accent: light-dark(#fff, oklch(.26 .05 90));
+  --mark: light-dark(oklch(.92 .07 92), oklch(.43 .07 90));
+  --gilt: color-mix(in oklab, var(--cover), oklch(.82 .1 88) 55%);
+  --display: 'Playfair', Georgia, serif; --display-weight: 700; --display-gap: -.03em; --names-gap: -.015em;
+}
+:root[data-look='sonador'], .look[data-look='sonador'] {
+  --h: 280; --c: .1;
+  --cover: light-dark(oklch(.28 .1 278), oklch(.21 .075 278)); --cover-up: light-dark(oklch(.37 .115 280), oklch(.3 .09 280));
+  --on-day: oklch(.32 .12 278);
+  --dot: oklch(.9 .09 95);
+  --accent: light-dark(oklch(.5 .19 280), oklch(.82 .1 285)); --on-accent: light-dark(#fff, oklch(.25 .08 280));
+  --mark: light-dark(oklch(.93 .08 95), oklch(.44 .11 285));
+  --display-weight: 300; --display-gap: -.07em; --names-gap: -.03em;
+}
+
+[data-look='fe'] .art { --a1: light-dark(oklch(.96 .055 90), oklch(.36 .06 262)); --a2: light-dark(oklch(.99 .02 92), oklch(.86 .09 88)); --a3: light-dark(oklch(.4 .1 256), oklch(.22 .06 258)); }
+
+.cover { isolation: isolate; }
+.cover .art { order: 9; flex: 0 1 270px; min-height: 0; margin: auto -24px calc(-1 * max(20px, env(safe-area-inset-bottom))); pointer-events: none; }
+.look .art { position: absolute; inset: auto 0 0; width: 100%; height: 126px; z-index: -1; }
+:root[data-look='tradicion'] .cover::before { content: ''; position: absolute; inset: 10px; border: 3px double var(--gilt); border-radius: 14px; pointer-events: none; z-index: -1; }
+@media (max-width: 860px) {
+  /* En el móvil no hay hueco libre: el dibujo queda de fondo, muy suave, para que el calendario se lea. */
+  .cover .art { position: absolute; inset: auto 0 0; width: 100%; height: min(330px, 100%); margin: 0; z-index: -1; opacity: .18; }
+}
+.brand, h1 { font-family: var(--display); font-weight: var(--display-weight); text-transform: var(--caps); }
+
+/* Selector */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.looks label { position: relative; display: grid; gap: 4px; align-content: start; cursor: pointer; }
+.looks input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.look { position: relative; isolation: isolate; overflow: hidden; display: block; height: 184px; border-radius: 20px; background: var(--cover); color: var(--cover-ink); padding: 8px 14px; font: var(--display-weight) 44px/1.15 var(--display); letter-spacing: var(--display-gap); transition: transform .3s var(--spring); }
+.look[data-look='meses'] { background: linear-gradient(135deg in oklch longer hue, oklch(.36 .11 5), oklch(.36 .11 4)); color: #fff; }
+.looks b { font-size: 16px; }
+.looks small { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.looks input:checked + .look { outline: 3px solid var(--picked); outline-offset: 3px; transform: scale(.97); }
+.looks input:focus-visible + .look { outline: 3px dashed var(--picked); outline-offset: 3px; }
+.looks { --picked: var(--accent); }
+[data-look='fe'] .day.outside { opacity: 1; }
+/* En ventanas bajas solo cabría una tira del dibujo. */
+@media (min-width: 861px) and (max-height: 690px) { .cover .art { display: none; } }

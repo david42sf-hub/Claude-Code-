@@ -20,7 +20,12 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 
 ### Dentro de Claude
 
-`npm run build:claude` genera `dist-claude/`, la misma app para publicarla como página privada en claude.ai (permisos `downloads` y `ui`). Ahí no se puede instalar ni abrir sin internet, y las descargas piden confirmación. Los textos siguen en IndexedDB, en el navegador.
+`npm run build:claude` genera `dist-claude/`, la misma app para publicarla como página privada en claude.ai (permisos `downloads`, `ui` y `sample` con imágenes). Ahí no se puede instalar ni abrir sin internet, y las descargas piden confirmación. Los textos y las fotos siguen en IndexedDB, en el navegador. La única excepción es «Pasar a texto», que solo existe aquí: al pulsarlo, esa foto se envía a Claude para transcribirla.
+
+## Importar y fotos
+
+- *Importar* lee CSV de otras apps: detecta el separador, la fecha y la columna del texto, y se pueden cambiar. Si una fecha como 03/04/2026 es ambigua, pregunta. Los días que ya existen se conservan, reemplazan o unen, según se elija.
+- Las fotos se guardan en JPEG de 2000 px como mucho, sin los datos ocultos del original (como el lugar). Salen en PDF, Word, JSON y la copia de seguridad; en TXT, Markdown y CSV van aparte, dentro del ZIP.
 
 ## Tus datos
 
@@ -37,6 +42,10 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 | `src/autosave.ts` | Autoguardado, reintentos y borrador de emergencia al cerrar |
 | `src/backup.ts` | Copia de seguridad y restauración |
 | `src/save.ts` | Entrega los archivos: descarga normal o a través de Claude |
+| `src/csv.ts` | Lee CSV de otras apps y los convierte en días |
+| `src/photos.ts` | Reduce y guarda las fotos |
+| `src/claude.ts` | Lo que ofrece el visor de Claude: guardar archivos y leer una foto |
+| `src/looks.ts`, `src/looks.css`, `src/ui/Art.tsx` | Temas: lista, colores y letras, y dibujos |
 | `src/search.ts` | Buscador: ignora tildes y mayúsculas, distingue la ñ |
 | `src/export/` | Descargas. PDF y Word se cargan solo al usarlos |
 | `src/ui/` | Interfaz |

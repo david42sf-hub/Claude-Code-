@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/figtree/wght.css'
 import '@fontsource-variable/literata/wght.css'
 import './styles.css'
+import './looks.css'
 import { recoverDraft, saveOnLeave } from './autosave'
+import { todayKey } from './dates'
+import { paint, savedLook } from './looks'
 import { App } from './ui/App'
 
 const root = createRoot(document.getElementById('root')!)
@@ -13,6 +16,7 @@ try {
   saveOnLeave()
   // Pide al navegador que no borre los datos si le falta espacio.
   navigator.storage?.persist?.().catch(() => {})
+  paint(savedLook(), todayKey().slice(0, 7))
   root.render(
     <StrictMode>
       <App />
