@@ -113,6 +113,9 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
 .number { font-weight: inherit; font-size: clamp(76px, 11vw, 124px); line-height: .92; letter-spacing: var(--display-gap); color: var(--accent); font-variant-numeric: lining-nums; transition: color .5s; }
 .names { display: grid; gap: 6px; font-family: var(--ui); font-weight: 500; text-transform: none; font-size: clamp(16px, 1.9vw, 20px); color: var(--muted); }
 .names b { font-family: var(--display); font-weight: max(var(--display-weight), 400); text-transform: var(--caps); font-size: clamp(27px, 3.6vw, 40px); letter-spacing: var(--names-gap); color: var(--ink); }
+.quote { margin: 20px 0 0; animation: slide .42s var(--out) .02s backwards; }
+.quote blockquote { margin: 0; font: italic 19px/1.45 var(--text); text-wrap: pretty; }
+.quote figcaption { margin-top: 4px; font-size: 14px; color: var(--muted); }
 .sheet-tools { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 18px; color: var(--muted); font-size: 15px; }
 .status { display: flex; align-items: center; gap: 6px; }
 .status .icon { width: 17px; height: 17px; }
@@ -195,6 +198,8 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
     padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left)); }
   .cover { position: relative; }
   .brand { font-size: 21px; }
+  .quote { margin-top: 14px; }
+  .quote blockquote { font-size: 17px; line-height: 1.4; }
   .cover-actions { order: 0; margin: 0 -8px 0 0; }
   .cover-actions button { padding: 4px 3px; font-size: 13px; min-width: 48px; min-height: 50px; }
   .tools .wide { display: none; }
@@ -213,6 +218,13 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
   .modal footer { flex-wrap: wrap; }
   .modal footer p:not(:empty) { flex-basis: 100%; }
   .modal footer button { flex: 1; }
+}
+
+@media (max-width: 380px) {
+  .brand { font-size: 17px; }
+}
+@media (max-width: 345px) {
+  .cover-actions button { font-size: 0; min-width: 44px; }
 }
 
 @media (hover: hover) {

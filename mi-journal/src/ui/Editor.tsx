@@ -4,6 +4,7 @@ import { edit, flush, isStale, resetStatus, unsavedText, useSaveStatus } from '.
 import { db, hasText, photosOf } from '../db'
 import { longDate, monthName, weekday, type DayKey } from '../dates'
 import { addPhotos } from '../photos'
+import { quoteFor } from '../quotes'
 import { pieces } from '../search'
 import type { Toast } from './App'
 import { Icon } from './Icon'
@@ -31,6 +32,7 @@ export function Editor({ date, dir, terms, onDelete, onToast }: Props) {
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const ready = text !== null
+  const quote = quoteFor(date)
 
   const write = (next: string) => {
     setText(next)
@@ -110,6 +112,10 @@ export function Editor({ date, dir, terms, onDelete, onToast }: Props) {
             {monthName(date.slice(0, 7))}
           </span>
         </h1>
+        <figure className="quote">
+          <blockquote>{quote.text}</blockquote>
+          <figcaption>{quote.source}</figcaption>
+        </figure>
         <div className="sheet-tools">
           <p className={`status ${status}`} role="status">
             {status === 'saving' ? 'Guardando…' : status === 'error' ? (

@@ -45,7 +45,8 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 | `src/csv.ts` | Lee CSV de otras apps y los convierte en días |
 | `src/photos.ts` | Reduce y guarda las fotos |
 | `src/claude.ts` | Lo que ofrece el visor de Claude: guardar archivos y leer una foto |
-| `src/looks.ts`, `src/looks.css`, `src/ui/Art.tsx` | Temas: lista, colores y letras, y dibujos |
+| `src/looks.ts`, `src/looks.css`, `src/ui/Art.tsx` | Temas (uno para cada mes, o uno fijo): lista, colores y letras, y dibujos |
+| `src/quotes.ts` | La frase de cada día del año. No forma parte de lo escrito ni sale en las descargas |
 | `src/search.ts` | Buscador: ignora tildes y mayúsculas, distingue la ñ |
 | `src/export/` | Descargas. PDF y Word se cargan solo al usarlos |
 | `src/ui/` | Interfaz |

@@ -3,7 +3,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { flush } from '../autosave'
 import { deleteDay, undeleteDay } from '../db'
 import { addDays, longDate, monthOf, todayKey, type DayKey } from '../dates'
-import { keepLook, paint, savedLook } from '../looks'
+import { keepLook, lookOf, paint, savedLook } from '../looks'
 import { termsOf } from '../search'
 import { BackupDialog } from './BackupDialog'
 import { Art } from './Art'
@@ -163,7 +163,7 @@ export function App() {
             }}
           />
         )}
-        <Art look={look} />
+        <Art look={lookOf(look, month)} />
       </aside>
 
       <main ref={sheet}>
@@ -186,8 +186,8 @@ export function App() {
       {dialog === 'copia' && <BackupDialog onClose={() => setDialog(null)} />}
       {dialog === 'temas' && (
         <LookDialog
-          look={look}
-          onLook={(next) => {
+          choice={look}
+          onChoose={(next) => {
             setLook(next)
             keepLook(next)
           }}
