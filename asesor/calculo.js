@@ -180,9 +180,10 @@ export function proyectar({ capital = 0, aporteMensual = 0, anos, pesos, meta = 
     necesarios[k] = unidad ? Math.max(0, (meta - C * inicial) / unidad / 12) : (C >= meta ? 0 : Infinity);
   }
   const exito = meta > 0 ? porAno[T].filter((v) => v >= meta).length / n : null;
+  const caminos = Array.from({ length: Math.min(28, n) }, (_, k) => porAno.map((v) => v[k]));   // muestra para dibujar, antes de ordenar
   const banda = porAno.map((v, ano) => { v.sort((a, b) => a - b); return { ano, p10: cuantil(v, 0.1), p50: cuantil(v, 0.5), p90: cuantil(v, 0.9) }; });
   necesarios.sort((a, b) => a - b);
-  return { banda, final: banda[T], exito, aporteNecesario: meta > 0 && T > 0 ? cuantil(necesarios, 0.75) : null, supuestos: { real, vol }, anos: T, meta, aportado: C + A * T };
+  return { banda, caminos, final: banda[T], exito, aporteNecesario: meta > 0 && T > 0 ? cuantil(necesarios, 0.75) : null, supuestos: { real, vol }, anos: T, meta, aportado: C + A * T };
 }
 
 export const metaJubilacion = (p) => (p.gastoJubilacion === null ? 0 : Math.max(0, p.gastoJubilacion - num(p.otrasRentas)) * 12 / (p.tasaRetiro / 100));

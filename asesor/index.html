@@ -4,22 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mi asesor patrimonial</title>
-<meta name="claude:search" content="Asesor de inversión y patrimonio en español, con chat. La persona cuenta su situación, pregunta si algo es buena oportunidad y recibe opinión con datos buscados en la web y sus fuentes. Incluye ficha financiera, reparto por cestas, prioridades, simulación de jubilación, estrategia escrita e informe de mercado. Aspecto sobrio en blanco, negro, gris hormigón y amarillo.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<meta name="claude:search" content="Asesor de inversión y patrimonio en español, con chat. La persona cuenta su situación, pregunta si algo es buena oportunidad y recibe opinión con datos buscados en la web y sus fuentes. Incluye ficha financiera, reparto por cestas, prioridades, simulación de jubilación, estrategia escrita e informe de mercado. Aspecto de terminal de mercado futurista, en azul petróleo oscuro con trazos cian, cinta de cotizaciones y gráficos.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Saira:wdth,wght@100..125,400..700&display=swap">
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
 <header class="barra">
-  <h1>Mi asesor patrimonial</h1>
+  <h1><svg viewBox="0 0 26 26" width="26" height="26" aria-hidden="true"><path d="M4 9v11M10 5v13M16 9v12M22 3v13"/><path class="cuerpo" d="M4 12v5M10 8v6M16 12v6M22 6v6"/></svg>Mi asesor patrimonial</h1>
   <nav aria-label="Secciones">
     <a href="#consultar">Consultar</a><a href="#situacion">Mi situación</a><a href="#plan">Mi plan</a><a href="#mercado">Mercado</a>
   </nav>
   <claude-share></claude-share>
 </header>
+<div id="cinta" class="cinta" role="region" aria-label="Últimos datos de mercado"></div>
 <p id="aviso" class="aviso" role="status" hidden></p>
 
 <main>
 <section id="v-consultar" class="vista consulta">
+  <div id="c-futuro" class="futuro"></div>
   <div class="chat">
     <div class="fila cabeza">
       <h2 id="c-titulo">¿Qué quieres decidir?</h2>

@@ -148,7 +148,7 @@ function cestasDom(mini) {
   return h('div', { class: 'cestas' }, C.ORDEN_CESTAS.map((k) => {
     const v = act[k], x = ref[k];
     return h('div', { class: `cesta${llenas.has(k) ? ' llena' : ''}`, title: `${C.CESTAS[k].nombre}: ${hay ? `tienes ${pct(v)} (${dinero(r.importes[k])}), ` : ''}referencia ${pct(x)}` },
-      h('b', {}, pct(hay ? v : x)), h('div', { class: 'vaso', style: `--v:${((hay ? v : x) / tope) * 100};--r:${(x / tope) * 100}` }, h('i'), hay ? h('u', { class: v > x ? 'sobre' : null }) : null),
+      h('b', {}, pct(hay ? v : x), llenas.has(k) && !mini ? h('em', {}, 'Excede') : null), h('div', { class: 'vaso', style: `--v:${((hay ? v : x) / tope) * 100};--r:${(x / tope) * 100}` }, h('i'), hay ? h('u', { class: v > x ? 'sobre' : null }) : null),
       h('span', {}, C.CESTAS[k].nombre, hay && !mini ? h('small', {}, `Referencia ${pct(x)}`) : null));
   }));
 }
@@ -178,10 +178,10 @@ function pintarResumen() {
     .filter(Boolean), h('div', { class: 'mini' }, h('h3', { style: 'margin-bottom:12px' }, r.invertible ? 'Tus cestas' : 'Reparto de referencia'), cestasDom(true), h('p', { class: 'nota', style: 'margin-top:10px' }, r.invertible ? 'La raya marca la referencia para ti.' : 'Se ajusta a tu edad y tu tolerancia al riesgo.')));
 
   $('p-hallazgo').textContent = hallazgo(r, avisos);
-  $('p-cestas').replaceChildren(cestasDom(false), h('p', { class: 'clave' }, r.invertible ? `Relleno: lo que tienes, sobre ${dinero(r.invertible)} invertibles (sin tu vivienda ni tu colchón). Raya discontinua: la referencia para tu edad y tolerancia.${avisos.length ? ' Amarillo: demasiado concentrado.' : ''}` : 'Reparto de referencia según tu edad y tolerancia al riesgo. Añade tus ahorros para compararlo con lo que tienes.'));
+  $('p-cestas').replaceChildren(cestasDom(false), h('p', { class: 'clave' }, r.invertible ? `Relleno: lo que tienes, sobre ${dinero(r.invertible)} invertibles (sin tu vivienda ni tu colchón). Raya blanca: la referencia para tu edad y tolerancia.${avisos.length ? ' Rojo: demasiado concentrado.' : ''}` : 'Reparto de referencia según tu edad y tolerancia al riesgo. Añade tus ahorros para compararlo con lo que tienes.'));
   $('p-avisos').replaceChildren(...(avisos.length ? [h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Cesta demasiado llena'), h('th', { class: 'n' }, 'Pesa'), h('th', { class: 'n' }, 'Tope'), h('th', { class: 'n' }, 'A repartir'))), h('tbody', {}, avisos.map((a) => h('tr', {}, h('td', {}, a.nombre), h('td', { class: 'n' }, pct(a.peso)), h('td', { class: 'n' }, pct(a.limite)), h('td', { class: 'n' }, dinero(a.exceso)))))))] : []));
   $('p-pasos').replaceChildren(...pasos.map((x) => h('li', { class: x.estado }, h('em', {}, { hecho: 'Hecho', ahora: 'Ahora', despues: 'Después' }[x.estado]), h('div', {}, h('strong', {}, PASOS[x.id][0]), h('p', {}, PASOS[x.id][1](x, r))))));
-  palancas = {}; pintarJubilacion();
+  palancas = {}; pintarJubilacion(); pintarFuturo(); pintarCinta();
   $('p-supuestos').replaceChildren(h('p', { class: 'nota' }, 'Rentabilidad por encima de la inflación. Son hipótesis prudentes para planificar, no predicciones. La simulación usa el reparto de referencia, deja fuera las cuentas de trading y el negocio, y no descuenta impuestos ni comisiones.'),
     h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Cesta'), h('th', { class: 'n' }, 'Real anual'), h('th', { class: 'n' }, 'Volatilidad'))), h('tbody', {}, C.ORDEN_CESTAS.map((k) => h('tr', {}, h('td', {}, C.CESTAS[k].nombre), h('td', { class: 'n' }, `${(C.CESTAS[k].real * 100).toLocaleString('es')} %`), h('td', { class: 'n' }, pct(C.CESTAS[k].vol * 100))))))),
     h('p', { class: 'nota', style: 'margin-top:12px' }, 'Contexto: el ', h('a', { href: 'https://www.ubs.com/global/en/investment-bank/insights-and-data/articles/global-investment-returns-yearbook-2026/', target: '_blank', rel: 'noopener' }, 'anuario de UBS de 2026'), ' recoge las rentabilidades reales desde 1900 y ', h('a', { href: 'https://www.morningstar.com/retirement/why-starting-safe-withdrawal-rates-are-looking-better-2027-retirees', target: '_blank', rel: 'noopener' }, 'Morningstar'), ' sitúa en 4,1 % la retirada inicial prudente para jubilaciones de 30 años que empiezan en 2027 en EE. UU. Si te jubilas antes de los 60, usa un porcentaje menor.'));
@@ -192,7 +192,7 @@ function pintarJubilacion() {
   const caja = $('p-jub');
   if (!C.jubilacion(perfil)) { caja.replaceChildren(h('p', {}, 'Pon en tu ficha tu edad y la edad a la que quieres dejar de trabajar para simularlo. ', h('a', { href: '#situacion' }, 'Ir a mi situación'))); return; }
   const cifras = h('dl', { class: 'cifras' }), aviso = h('p', { class: 'nota' }), tabla = h('div', { class: 'scroll' });
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'grafico'; svg.setAttribute('role', 'img');
+  const svg = lienzo('grafico');
   const mando = (k, et, min, max, step, fmt) => { const ini = Math.min(max, Math.max(min, perfil[k] ?? min)), out = h('output', {}, fmt(ini)); return h('label', {}, et, out, h('input', { id: `j-${k}`, type: 'range', min, max, step, value: ini, oninput: (e) => { palancas[k] = +e.target.value; out.textContent = fmt(+e.target.value); calcula(); } })); };
   const techoAporte = Math.max(1000, (perfil.ingresos || 0), (perfil.aporte || 0) * 3), paso = techoAporte > 20000 ? 500 : 50, techoGasto = Math.max(5000, (perfil.gastos || 0) * 2, (perfil.gastoJubilacion || 0) * 2);
   const guardar = h('button', { type: 'button', onclick: () => { perfil = C.normalizar({ ...perfil, ...palancas }); pintarFicha(); perfilCambiado(); } }, 'Guardar estos valores en mi ficha');
@@ -204,36 +204,66 @@ function pintarJubilacion() {
     cifras.replaceChildren(...(j.meta ? [d('Probabilidad de llegar', pct(j.exito * 100)), d('Capital necesario', dinero(j.meta)), d('Aporte para lograrlo 3 de cada 4 veces', `${dinero(Math.ceil(j.aporteNecesario / 10) * 10)}/mes`)] : [d(`Capital mediano a los ${perfil.edad + j.anos}`, dinero(j.final.p50))]));
     aviso.textContent = `${j.meta ? '' : 'Pon el gasto mensual que querrías para saber si llegas. '}En dinero de hoy. Partes de ${dinero(j.capital)}; la franja cubre 8 de cada 10 futuros simulados.`;
     tabla.replaceChildren(h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Edad'), h('th', { class: 'n' }, 'Malo'), h('th', { class: 'n' }, 'Mediano'), h('th', { class: 'n' }, 'Bueno'))), h('tbody', {}, j.banda.filter((b) => b.ano % 5 === 0 || b.ano === j.anos).map((b) => h('tr', {}, h('td', {}, String(perfil.edad + b.ano)), ...['p10', 'p50', 'p90'].map((q) => h('td', { class: 'n' }, dinero(b[q]))))))));
-    ultimo = { svg, j }; dibuja();
+    grafico(svg, j, perfil.edad);
   };
   caja.replaceChildren(h('div', { class: 'jub' }, h('div', {}, cifras, svg, aviso, h('details', { style: 'margin-top:14px' }, h('summary', {}, 'Ver en tabla'), tabla)),
     h('div', { class: 'palancas' }, mando('aporte', 'Inviertes al mes', 0, techoAporte, paso, dinero), mando('edadJubilacion', 'Dejas de trabajar a los', perfil.edad + 1, Math.max(75, perfil.edad + 5), 1, String), mando('gastoJubilacion', 'Quieres gastar al mes', 0, techoGasto, 50, dinero), guardar)));
-  calcula(); ro.disconnect(); ro.observe(svg);
+  calcula();
 }
-let ultimo = null; const ro = new ResizeObserver(() => dibuja());
-function dibuja() {
-  if (!ultimo?.svg.isConnected) return;
-  const { svg, j } = ultimo, W = svg.clientWidth, H = 330; if (W < 50) return;
-  const m = { l: 62, r: 14, t: 26, b: 30 }, b = j.banda, max = Math.max(1, b[j.anos].p90, j.meta * 1.08);
+const graficos = new Map(), ro = new ResizeObserver((es) => es.forEach((e) => dibuja(e.target)));
+function grafico(svg, j, edad) { for (const g of graficos.keys()) if (!g.isConnected) { ro.unobserve(g); graficos.delete(g); } graficos.set(svg, { j, edad }); dibuja(svg); ro.observe(svg); }
+/** Cono de futuros: caminos simulados, franja del 80 %, mediana y meta. `edad` null = eje en años. */
+function dibuja(svg) {
+  const g = graficos.get(svg); if (!g || !svg.isConnected) return;
+  const { j, edad } = g, W = svg.clientWidth, H = svg.clientHeight; if (W < 50 || H < 50) return;
+  const m = { l: 58, r: 14, t: 26, b: 30 }, b = j.banda, max = Math.max(1, b[j.anos].p90, j.meta * 1.08);
   const bruto = max / 4, mag = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 2.5, 5, 10].find((k) => k * mag >= bruto) * mag, tope = paso * Math.ceil(max / paso);
-  const x = (a) => m.l + (a / j.anos) * (W - m.l - m.r), y = (v) => H - m.b - (v / tope) * (H - m.t - m.b);
+  const x = (a) => m.l + (a / j.anos) * (W - m.l - m.r), y = (v) => H - m.b - (Math.min(v, tope * 1.2) / tope) * (H - m.t - m.b);
   const s = (n, a, t) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; return e; };
-  const via = (q) => b.map((p) => `${x(p.ano).toFixed(1)},${y(p[q]).toFixed(1)}`);
-  svg.replaceChildren(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  for (let v = 0; v <= tope + 1; v += paso) svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--linea)', 'stroke-width': v ? 0.5 : 1 }), s('text', { x: m.l - 8, y: y(v) + 5, 'text-anchor': 'end' }, corto(v)));
-  const cada = [1, 2, 5, 10, 20].find((k) => j.anos / k <= W / 75) || 20;
-  for (let a = 0; a <= j.anos; a += cada) if (a === 0 || j.anos - a >= cada * 0.6 || a === j.anos) svg.append(s('text', { x: x(a), y: H - 8, 'text-anchor': a ? 'middle' : 'start' }, a ? perfil.edad + a : `${perfil.edad} años`));
-  if (j.anos % cada) svg.append(s('text', { x: W - m.r, y: H - 8, 'text-anchor': 'end' }, perfil.edad + j.anos));
-  svg.append(s('polygon', { points: [...via('p10'), ...via('p90').reverse()].join(' '), fill: 'var(--conc)' }), s('polyline', { points: via('p50').join(' '), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2.5 }));
-  if (j.meta) svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(j.meta), y2: y(j.meta), stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '7 5' }), s('text', { x: m.l + 6, y: y(j.meta) - 8 }, `Tu meta, ${corto(j.meta)}`));
-  const guia = s('line', { y1: m.t, y2: H - m.b, stroke: 'var(--ink)', visibility: 'hidden' }), punto = s('circle', { r: 5, fill: 'var(--ink)', stroke: 'var(--bg)', 'stroke-width': 2, visibility: 'hidden' }); svg.append(guia, punto);
+  const via = (q) => b.map((p) => `${x(p.ano).toFixed(1)},${y(p[q]).toFixed(1)}`), id = `${svg.id}-f`;
+  svg.replaceChildren(s('defs', {})); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const grad = s('linearGradient', { id, x1: 0, x2: 1, y1: 0, y2: 0 }); grad.append(s('stop', { offset: 0, 'stop-color': 'var(--cian)', 'stop-opacity': 0.06 }), s('stop', { offset: 1, 'stop-color': 'var(--cian)', 'stop-opacity': 0.3 }));
+  const clip = s('clipPath', { id: `${id}c` }); clip.append(s('rect', { x: m.l, y: m.t - 8, width: W - m.l - m.r, height: H - m.t - m.b + 8 })); svg.firstChild.append(grad, clip);
+  for (let v = 0; v <= tope * 1.001; v += paso) svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--linea)', 'stroke-width': 1 }), s('text', { x: m.l - 8, y: y(v) + 5, 'text-anchor': 'end' }, corto(v)));
+  const cada = [1, 2, 5, 10, 20].find((k) => j.anos / k <= W / 75) || 20, rot = (a) => (edad === null ? (a ? `${a} años` : 'Hoy') : a ? `${edad + a}` : `${edad} años`);
+  for (let a = 0; a <= j.anos; a += cada) if (a === 0 || j.anos - a >= cada * 0.6 || a === j.anos) svg.append(s('line', { x1: x(a), x2: x(a), y1: m.t, y2: H - m.b, stroke: 'var(--linea)', 'stroke-width': 0.5 }), s('text', { x: x(a), y: H - 8, 'text-anchor': a ? (a === j.anos ? 'end' : 'middle') : 'start' }, rot(a)));
+  if (j.anos % cada) svg.append(s('text', { x: W - m.r, y: H - 8, 'text-anchor': 'end' }, rot(j.anos)));
+  const dentro = s('g', { 'clip-path': `url(#${id}c)`, fill: 'none', 'stroke-linejoin': 'round' });
+  dentro.append(s('polygon', { points: [...via('p10'), ...via('p90').reverse()].join(' '), fill: `url(#${id})` }), ...j.caminos.map((c) => s('polyline', { points: c.map((v, a) => `${x(a).toFixed(1)},${y(v).toFixed(1)}`).join(' '), stroke: 'var(--cian)', 'stroke-width': 1, opacity: 0.24 })),
+    s('polyline', { points: via('p50').join(' '), stroke: 'var(--cian)', 'stroke-width': 9, opacity: 0.2 }), s('polyline', { points: via('p50').join(' '), stroke: 'var(--luz)', 'stroke-width': 2.5 }));
+  svg.append(dentro);
+  if (j.meta) svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(j.meta), y2: y(j.meta), stroke: 'var(--sube)', 'stroke-width': 2, 'stroke-dasharray': '7 5' }), s('text', { x: m.l + 8, y: y(j.meta) - 8 }, `Tu meta, ${corto(j.meta)}`));
+  svg.append(s('circle', { cx: x(j.anos), cy: y(j.final.p50), r: 5, fill: 'var(--luz)' }));
+  const guia = s('line', { y1: m.t, y2: H - m.b, stroke: 'var(--ink)', visibility: 'hidden' }), punto = s('circle', { r: 5, fill: 'var(--luz)', stroke: 'var(--bg)', 'stroke-width': 2, visibility: 'hidden' }); svg.append(guia, punto);
   svg.onpointermove = (e) => {
     const caja = svg.getBoundingClientRect(), a = Math.min(j.anos, Math.max(0, Math.round(((e.clientX - caja.left - m.l) / (W - m.l - m.r)) * j.anos))), p = b[a], t = $('tip');
     guia.setAttribute('x1', x(a)); guia.setAttribute('x2', x(a)); punto.setAttribute('cx', x(a)); punto.setAttribute('cy', y(p.p50)); guia.setAttribute('visibility', 'visible'); punto.setAttribute('visibility', 'visible');
-    t.textContent = `A los ${perfil.edad + a} años\nBueno: ${dinero(p.p90)}\nMediano: ${dinero(p.p50)}\nMalo: ${dinero(p.p10)}`; t.hidden = false;
+    t.textContent = `${edad === null ? `En ${a} años` : `A los ${edad + a} años`}\nBueno: ${dinero(p.p90)}\nMediano: ${dinero(p.p50)}\nMalo: ${dinero(p.p10)}`; t.hidden = false;
     t.style.left = `${Math.min(innerWidth - t.offsetWidth - 8, Math.max(8, e.clientX + 14))}px`; t.style.top = `${Math.max(8, e.clientY - t.offsetHeight - 12)}px`;
   };
   svg.onpointerleave = () => { $('tip').hidden = true; guia.setAttribute('visibility', 'hidden'); punto.setAttribute('visibility', 'hidden'); };
+}
+const lienzo = (id) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.id = id; e.setAttribute('class', 'grafico'); e.setAttribute('role', 'img'); return e; };
+
+/** Portada: tus futuros posibles o, sin ficha, un ejemplo calculado y rotulado como tal. */
+function pintarFuturo() {
+  const mio = C.jubilacion(perfil), propio = mio && (mio.capital > 0 || perfil.aporte > 0), aporte = 500, anos = 30;
+  const j = propio ? mio : C.proyectar({ aporteMensual: aporte, anos, pesos: C.repartoReferencia(perfil) }), svg = lienzo('g-futuro');
+  svg.setAttribute('aria-label', `Simulación a ${j.anos} años: mediana ${dinero(j.final.p50)}, entre ${dinero(j.final.p10)} y ${dinero(j.final.p90)}`);
+  const d = (t, v, c) => h('div', {}, h('dt', {}, t), h('dd', { class: c }, v));
+  $('c-futuro').replaceChildren(h('div', { class: 'lectura-futuro' }, h('p', {}, propio ? `Tu capital a los ${perfil.edad + j.anos}, en 2.000 futuros simulados` : `Ejemplo: ${dinero(aporte)} al mes durante ${anos} años, en 2.000 futuros simulados`),
+    h('dl', {}, d('Mediano', dinero(j.final.p50), 'grande'), d('Si va mal', dinero(j.final.p10)), d('Si va bien', dinero(j.final.p90)), j.meta ? d('Llegas a tu meta', pct(j.exito * 100)) : d('Total aportado', dinero(j.aportado))), h('p', { class: 'nota' }, 'En dinero de hoy, con supuestos prudentes. Ningún resultado está garantizado.')), svg);
+  grafico(svg, j, propio ? perfil.edad : null);
+}
+
+const signo = (t) => (/^\s*[▲+]/.test(t) ? 'sube' : /^\s*[▼−–-]\s*\d/.test(t) ? 'baja' : '');
+const cambioDom = (t) => (t ? h('small', { class: signo(t) || null }, `${{ sube: '▲ ', baja: '▼ ' }[signo(t)] || ''}${t.replace(/^\s*[▲▼]\s*/, '')}`) : null);
+/** Cinta de cotizaciones: solo datos encontrados en la web, con la fecha en que se buscaron. */
+function pintarCinta() {
+  const c = $('cinta');
+  if (!mercado) { c.className = 'cinta quieta'; c.replaceChildren(h('span', {}, 'Aún no hay datos de mercado.'), h('a', { href: '#mercado' }, 'Traer los de hoy')); return; }
+  const tira = (copia) => h('div', { class: 'tira', 'aria-hidden': copia }, mercado.datos.map((d) => h('span', {}, d.nombre, h('b', {}, d.valor), cambioDom(d.cambio))));
+  c.className = 'cinta'; c.replaceChildren(h('a', { class: 'sello', href: '#mercado' }, new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(mercado.en))), h('div', { class: 'ventana', tabindex: 0 }, h('div', { class: 'carril' }, tira(), tira('true'))));
 }
 
 // ---------- Consultas ----------
@@ -254,7 +284,7 @@ const turnoDom = (t) => {
 };
 function pintarConsulta() {
   const hay = !!consulta?.turnos.length;
-  $('c-inicio').hidden = hay; $('c-nueva').hidden = !hay; $('c-titulo').textContent = hay ? consulta.titulo : '¿Qué quieres decidir?'; $('c-titulo').style.fontSize = hay ? '24px' : '';
+  $('c-inicio').hidden = hay; $('c-futuro').hidden = hay; $('c-nueva').hidden = !hay; $('c-titulo').textContent = hay ? consulta.titulo : '¿Qué quieres decidir?'; $('c-titulo').className = hay ? 'menor' : '';
   $('c-turnos').replaceChildren(...(consulta?.turnos || []).map(turnoDom));
   if (!hay) pintarInicio(); pintarHistorial();
 }
@@ -334,11 +364,12 @@ $('e-crear').onclick = async () => {
 
 // ---------- Mercado ----------
 function pintarMercado() {
+  pintarCinta();
   if (!mercado) { $('m-titular').textContent = 'Mercado hoy'; $('m-datos').replaceChildren(); $('m-estado').textContent = 'Busca en la web los últimos datos de bolsa, tipos, inflación, oro y divisas, cada uno con su fecha y su fuente. Suele tardar uno o dos minutos.'; return; }
   const grupos = Map.groupBy ? Map.groupBy(mercado.datos, (d) => d.grupo || 'Otros') : mercado.datos.reduce((m, d) => m.set(d.grupo || 'Otros', [...(m.get(d.grupo || 'Otros') || []), d]), new Map());
   $('m-titular').textContent = mercado.titular || 'Mercado hoy';
   $('m-estado').textContent = `Datos buscados el ${cuando(mercado.en)}.${horas(mercado.en) > 24 ? ' Tienen más de un día: actualízalos antes de decidir.' : ''} Son los últimos publicados en la web, no cotizaciones al segundo.`;
-  $('m-datos').replaceChildren(h('div', { class: 'grupos' }, [...grupos].map(([g, ds]) => h('div', {}, h('h3', {}, g), ds.map((d) => h('div', { class: 'dato' }, h('span', {}, d.nombre), h('b', {}, d.valor), h('small', {}, `${d.fecha}${d.fecha && d.fuente ? '. ' : ''}`, d.url ? h('a', { href: d.url, target: '_blank', rel: 'noopener' }, d.fuente || 'Fuente') : d.fuente), h('small', {}, d.cambio)))))),
+  $('m-datos').replaceChildren(h('div', { class: 'grupos' }, [...grupos].map(([g, ds]) => h('div', {}, h('h3', {}, g), ds.map((d) => h('div', { class: 'dato' }, h('span', {}, d.nombre), h('b', {}, d.valor), h('small', {}, `${d.fecha}${d.fecha && d.fuente ? '. ' : ''}`, d.url ? h('a', { href: d.url, target: '_blank', rel: 'noopener' }, d.fuente || 'Fuente') : d.fuente), cambioDom(d.cambio) || h('small')))))),
     h('div', { class: 'lectura' }, mercado.lectura.length ? h('div', {}, h('h3', {}, 'Qué significa para ti a largo plazo'), h('ul', {}, mercado.lectura.map((x) => h('li', {}, x)))) : null, mercado.vigilar.length ? h('div', {}, h('h3', {}, 'Qué vigilar'), h('ul', {}, mercado.vigilar.map((v) => h('li', {}, h('strong', {}, v.fecha), ` ${v.que}`)))) : null));
 }
 $('m-pedir').onclick = async () => {
@@ -372,7 +403,7 @@ function navegar() {
   const v = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'consultar';
   for (const x of VISTAS) $(`v-${x}`).hidden = x !== v;
   document.querySelectorAll('.barra nav a').forEach((a) => (a.hash === `#${v}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  if (anterior && anterior !== v) scrollTo(0, 0); anterior = v; if (v === 'plan') dibuja(); if (v === 'consultar' && !consulta) pintarInicio();
+  if (anterior && anterior !== v) scrollTo(0, 0); anterior = v; if (v === 'consultar' && !consulta) pintarInicio();
 }
 addEventListener('hashchange', navegar);
 
