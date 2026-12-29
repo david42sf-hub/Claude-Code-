@@ -4,7 +4,7 @@ import { flush } from '../autosave'
 import { applyRestore, parseBackup, planRestore, toBackup, type Choice, type RestorePlan, type RestoreResult } from '../backup'
 import { allDays } from '../db'
 import { dayMonthYear, longDate, todayKey, type DayKey } from '../dates'
-import { download } from '../export'
+import { saveFile, SaveError } from '../save'
 import { countDays } from './ExportDialog'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
@@ -41,12 +41,12 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
     try {
       const today = todayKey()
       const json = toBackup(await allDays())
-      download(new Blob([json], { type: 'application/json' }), `journal_copia_${today}.json`)
+      await saveFile(new Blob([json], { type: 'application/json' }), `journal_copia_${today}.json`)
       localStorage.setItem(LAST, today)
       setLast(today)
     } catch (e) {
       console.error(e)
-      setError('No se pudo crear la copia. Tus textos siguen intactos; prueba otra vez.')
+      setError(e instanceof SaveError ? e.message : 'No se pudo crear la copia. Tus textos siguen intactos; prueba otra vez.')
     }
   }
 

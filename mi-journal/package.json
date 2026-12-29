@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:claude": "tsc --noEmit && vite build --mode claude --outDir dist-claude",
     "preview": "vite preview --host",
     "test": "vitest run"
   },

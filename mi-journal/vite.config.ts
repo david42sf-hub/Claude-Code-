@@ -20,13 +20,31 @@ const soloLocal: Plugin = {
   ],
 }
 
-export default defineConfig({
+// Versión para abrir dentro de Claude: allí no hay service worker ni instalación, y el visor pone su propia política.
+const paraClaude: Plugin = {
+  name: 'para-claude',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html) =>
+      html
+        .replace(/\s*<link rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, '')
+        .replace(
+          '</title>',
+          `</title>
+    <meta name="claude:search" content="Un journal personal en español para escribir libremente cada día. Calendario mensual en una tapa color vino y una hoja en blanco por día, con guardado automático, buscador, descargas en PDF, Word, TXT, Markdown, CSV y JSON, y copia de seguridad que se puede restaurar. También: diario, cuaderno, bitácora." />`,
+        ),
+  },
+}
+
+export default defineConfig(({ mode }) => ({
   base: './',
+  publicDir: mode === 'claude' ? false : 'public',
   build: { target: 'es2022', chunkSizeWarningLimit: 2500, assetsInlineLimit: 0 },
   plugins: [
     react(),
-    soloLocal,
+    mode === 'claude' ? paraClaude : soloLocal,
     VitePWA({
+      disable: mode === 'claude',
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
       workbox: {
@@ -50,4 +68,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

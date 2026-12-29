@@ -18,6 +18,8 @@
   --ui: 'Figtree Variable', system-ui, sans-serif;
   --text: 'Literata Variable', Georgia, serif;
 }
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--sheet); color: var(--ink); font: 16px/1.5 var(--ui); overflow-x: clip; }
@@ -37,7 +39,7 @@ mark { color: inherit; background: var(--mark); border-radius: 3px; }
 .app { display: grid; grid-template-columns: 360px minmax(0, 1fr); min-height: 100dvh; }
 .cover {
   background: var(--cover); color: var(--cover-ink);
-  position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  position: sticky; top: 0; height: 100dvh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--cover-up) transparent;
   display: flex; flex-direction: column; gap: 20px;
   padding: max(28px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }

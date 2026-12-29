@@ -117,14 +117,3 @@ export async function exportDays(
   const packed = zipSync(files, { level: format === 'pdf' || format === 'docx' ? 0 : 6 })
   return { name, blob: new Blob([packed as BlobPart], { type: 'application/zip' }), missing: [...missing] }
 }
-
-export function download(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}

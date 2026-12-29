@@ -12,7 +12,7 @@ try {
   await recoverDraft()
   saveOnLeave()
   // Pide al navegador que no borre los datos si le falta espacio.
-  void navigator.storage?.persist?.()
+  navigator.storage?.persist?.().catch(() => {})
   root.render(
     <StrictMode>
       <App />
@@ -23,7 +23,7 @@ try {
   root.render(
     <p className="fatal">
       No se puede abrir el almacenamiento de este navegador, así que nada de lo que escribas se guardaría. Suele pasar en
-      ventanas privadas: abre Mi journal en una ventana normal.
+      ventanas privadas o con las cookies bloqueadas: abre Mi journal en una ventana normal.
     </p>,
   )
 }

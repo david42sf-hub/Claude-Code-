@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { allDays } from '../db'
 import { capitalize, isDayKey, longDate, monthName, monthOf, todayKey, type DayKey } from '../dates'
-import { baseName, download, exportDays, fileName, FORMATS, pick, type Format, type Selection } from '../export'
+import { baseName, exportDays, fileName, FORMATS, pick, type Format, type Selection } from '../export'
+import { saveFile, SaveError } from '../save'
 import { Calendar } from './Calendar'
 import { Modal } from './Modal'
 
@@ -70,7 +71,8 @@ export function ExportDialog({ date, onClose }: { date: DayKey; onClose: () => v
     await new Promise((r) => setTimeout(r, 30)) // deja pintar el aviso antes del trabajo pesado
     try {
       const file = await exportDays(chosen, base, format, asZip, (n) => setBusy(`Preparando ${n} de ${chosen.length}…`))
-      download(file.blob, file.name)
+      setBusy('Guardando el archivo…')
+      await saveFile(file.blob, file.name)
       setMessage({
         text:
           `Listo: ${file.name}` +
@@ -80,7 +82,10 @@ export function ExportDialog({ date, onClose }: { date: DayKey; onClose: () => v
       })
     } catch (e) {
       console.error(e)
-      setMessage({ text: 'No se pudo crear el archivo. Tus textos siguen intactos; prueba otra vez o con menos días.', error: true })
+      setMessage({
+        text: e instanceof SaveError ? e.message : 'No se pudo crear el archivo. Tus textos siguen intactos; prueba otra vez o con menos días.',
+        error: true,
+      })
     }
     setBusy(null)
   }

@@ -18,6 +18,10 @@ npm test
 
 Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direcciones; en iPhone, Safari → Compartir → *Añadir a pantalla de inicio*.
 
+### Dentro de Claude
+
+`npm run build:claude` genera `dist-claude/`, la misma app para publicarla como página privada en claude.ai (permisos `downloads` y `ui`). Ahí no se puede instalar ni abrir sin internet, y las descargas piden confirmación. Los textos siguen en IndexedDB, en el navegador.
+
 ## Tus datos
 
 - Viven en IndexedDB, en ese navegador y en esa dirección web. No pasan solos de un equipo a otro: para eso está la copia de seguridad.
@@ -32,6 +36,7 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 | `src/db.ts` | Base de datos (Dexie): un registro por día, con la fecha local `AAAA-MM-DD` como clave |
 | `src/autosave.ts` | Autoguardado, reintentos y borrador de emergencia al cerrar |
 | `src/backup.ts` | Copia de seguridad y restauración |
+| `src/save.ts` | Entrega los archivos: descarga normal o a través de Claude |
 | `src/search.ts` | Buscador: ignora tildes y mayúsculas, distingue la ñ |
 | `src/export/` | Descargas. PDF y Word se cargan solo al usarlos |
 | `src/ui/` | Interfaz |
