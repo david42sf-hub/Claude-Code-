@@ -8,6 +8,7 @@ import { quoteFor } from '../quotes'
 import { pieces } from '../search'
 import type { Toast } from './App'
 import { Icon } from './Icon'
+import { Memories } from './Memories'
 import { Photos } from './Photos'
 
 interface Props {
@@ -15,12 +16,14 @@ interface Props {
   /** Hacia dónde se pasó la página: -1 atrás, 1 adelante, 0 al abrir la app. */
   dir: number
   terms: string[]
+  isToday: boolean
+  onOpen: (day: DayKey) => void
   onDelete: () => void
   onToast: (toast: Toast) => void
 }
 
 /** La hoja de un día. Se monta de nuevo (key) cada vez que se abre otro. */
-export function Editor({ date, dir, terms, onDelete, onToast }: Props) {
+export function Editor({ date, dir, terms, isToday, onOpen, onDelete, onToast }: Props) {
   // null = aún no se sabe qué hay en ese día; hasta entonces no se puede escribir encima.
   const [text, setText] = useState<string | null>(() => unsavedText(date) ?? null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -180,6 +183,7 @@ export function Editor({ date, dir, terms, onDelete, onToast }: Props) {
           onBlur={() => void flush()}
         />
       </div>
+      <Memories date={date} isToday={isToday} onOpen={onOpen} />
     </article>
   )
 }

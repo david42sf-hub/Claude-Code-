@@ -40,9 +40,13 @@ export function addMonths(month: string, n: number): string {
 /** Las seis semanas (lunes a domingo) que cubren un mes. */
 export function monthGrid(month: string): DayKey[] {
   const first = `${month}-01`
-  const mondayOffset = (toDate(first).getDay() + 6) % 7
-  return Array.from({ length: 42 }, (_, i) => addDays(first, i - mondayOffset))
+  return Array.from({ length: 42 }, (_, i) => addDays(first, i - weekdayIndex(first)))
 }
+
+export const daysOf = (month: string): DayKey[] => monthGrid(month).filter((d) => monthOf(d) === month)
+
+/** 0 es lunes; 6, domingo. */
+export const weekdayIndex = (key: DayKey) => (toDate(key).getDay() + 6) % 7
 
 /** 'Lunes, 28 de diciembre de 2026' */
 export function longDate(key: DayKey): string {

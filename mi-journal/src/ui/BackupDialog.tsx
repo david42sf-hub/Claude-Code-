@@ -1,15 +1,14 @@
 import { useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { flush } from '../autosave'
-import { parseBackup, planRestore, toBackup, type RestorePlan } from '../backup'
+import { parseBackup, planRestore, type RestorePlan } from '../backup'
+import { lastCopyDay, makeCopy } from '../copy'
 import { allDays } from '../db'
-import { countDays, dayMonthYear, todayKey } from '../dates'
-import { saveFile, SaveError } from '../save'
+import { countDays, dayMonthYear } from '../dates'
+import { SaveError } from '../save'
 import { Icon } from './Icon'
 import { MergeFlow } from './MergeFlow'
 import { Modal } from './Modal'
-
-const LAST = 'mi-journal:ultima-copia'
 
 interface Opened {
   name: string
@@ -18,9 +17,13 @@ interface Opened {
   plan: RestorePlan
 }
 
+export const madeText = (name: string) =>
+  `Copia hecha: busca ${name} donde se guardan tus descargas y pásala también a otro sitio, como la nube o tu correo.`
+
 export function BackupDialog({ onClose }: { onClose: () => void }) {
   const total = useLiveQuery(async () => (await allDays()).length)
-  const [last, setLast] = useState(() => localStorage.getItem(LAST))
+  const [last, setLast] = useState(lastCopyDay)
+  const [made, setMade] = useState('')
   const [opened, setOpened] = useState<Opened | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,10 +33,8 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
     setError('')
     setBusy(true)
     try {
-      const today = todayKey()
-      await saveFile(await toBackup(await allDays()), `journal_copia_${today}.json`)
-      localStorage.setItem(LAST, today)
-      setLast(today)
+      setMade(await makeCopy())
+      setLast(lastCopyDay())
     } catch (e) {
       console.error(e)
       setError(e instanceof SaveError ? e.message : 'No se pudo crear la copia. Tus textos siguen intactos; prueba otra vez.')
@@ -98,6 +99,7 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
             }}
           />
         </div>
+        {made && !error && <p role="status">{madeText(made)}</p>}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
     </Modal>

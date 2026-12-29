@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState, type CSSProperties } from 'react'
-import { db, hasText } from '../db'
+import { db, writtenDays } from '../db'
 import { addMonths, longDate, monthGrid, monthName, monthOf, MONTHS, capitalize, type DayKey } from '../dates'
 import { Icon } from './Icon'
 
@@ -11,6 +11,8 @@ interface Props {
   onDay: (day: DayKey) => void
   /** Día abierto. */
   selected?: DayKey
+  /** Abre la vista del año entero. */
+  onYear?: () => void
   /** Con `marked`, el calendario sirve para marcar varios días con contenido. */
   marked?: Set<DayKey>
 }
@@ -19,7 +21,7 @@ const WEEK = [
   ['L', 'lunes'], ['M', 'martes'], ['X', 'miércoles'], ['J', 'jueves'], ['V', 'viernes'], ['S', 'sábado'], ['D', 'domingo'],
 ]
 
-export function Calendar({ month, onMonth, today, onDay, selected, marked }: Props) {
+export function Calendar({ month, onMonth, today, onDay, onYear, selected, marked }: Props) {
   const grid = monthGrid(month)
   const [turn, setTurn] = useState({ month, dir: 0 })
   if (turn.month !== month) setTurn({ month, dir: month < turn.month ? -1 : 1 })
@@ -27,11 +29,7 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
 
   // En pantallas táctiles, deslizar el calendario cambia de mes.
   const touch = useRef<{ x: number; y: number } | null>(null)
-  const written = useLiveQuery(async () => {
-    const days = await db.entries.where('date').between(grid[0], grid[41], true, true).toArray()
-    const photos = (await db.photos.where('date').between(grid[0], grid[41], true, true).keys()) as DayKey[]
-    return { text: new Set(days.filter(hasText).map((d) => d.date)), photos: new Set(photos) }
-  }, [month])
+  const written = useLiveQuery(() => writtenDays(grid[0], grid[41]), [month])
   const firstYear = useLiveQuery(async () => {
     const first = [await db.entries.orderBy('date').first(), await db.photos.orderBy('date').first()]
     return Math.min(...first.filter((d) => d !== undefined).map((d) => Number(d.date.slice(0, 4))))
@@ -74,6 +72,11 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
               <option key={i} value={from + i}>{from + i}</option>
             ))}
           </select>
+          {onYear && (
+            <button type="button" className="round" onClick={onYear} aria-label="Ver el año entero" title="Ver el año entero">
+              <Icon name="grid" />
+            </button>
+          )}
         </div>
         <button type="button" className="round" onClick={() => onMonth(addMonths(month, 1))} aria-label="Mes siguiente">
           <Icon name="right" />

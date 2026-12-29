@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { Modal } from './Modal'
 import type { Toast } from './App'
 
-function Picture({ photo, alt }: { photo: Photo; alt: string }) {
+export function Picture({ photo, alt }: { photo: Photo; alt: string }) {
   const [url, setUrl] = useState('')
   useEffect(() => {
     const next = URL.createObjectURL(toBlob(photo))

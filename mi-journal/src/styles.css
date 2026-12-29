@@ -102,7 +102,7 @@ mark { color: inherit; background: var(--mark); border-radius: 3px; }
 .results .secondary { margin: 8px 12px; }
 
 /* Hoja */
-main { display: flex; flex-direction: column; min-height: calc(100dvh - 24px); margin: 12px max(12px, env(safe-area-inset-right)) 12px 0; border-radius: 32px; background: var(--sheet); overflow-x: clip;
+main { scroll-margin-top: 12px; display: flex; flex-direction: column; min-height: calc(100dvh - 24px); margin: 12px max(12px, env(safe-area-inset-right)) 12px 0; border-radius: 32px; background: var(--sheet); overflow-x: clip;
   padding: 20px clamp(20px, 5vw, 72px) 0; }
 .turn, .sheet { width: 100%; max-width: 760px; margin-inline: auto; }
 .turn { display: flex; justify-content: flex-end; gap: 6px; }
@@ -143,6 +143,30 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
 .paper > * { grid-area: 1 / 1; font: 400 19px/1.7 var(--text); white-space: pre-wrap; overflow-wrap: break-word; padding: 0 0 35vh; margin: 0; }
 .under { color: transparent; pointer-events: none; user-select: none; }
 .paper textarea { width: 100%; height: 100%; min-height: 40vh; resize: none; overflow: hidden; border: 0; outline: 0; border-radius: 0; background: none; position: relative; caret-color: var(--accent); }
+
+/* Con recuerdos debajo, la hoja no necesita tanto aire al final. */
+.paper:has(+ .memories) > * { padding-bottom: 48px; }
+.paper:has(+ .memories) textarea { min-height: 30vh; }
+.memories { border-top: 1px solid var(--line); padding: 22px 0 32px; }
+.memories h2 { font: 600 16px/1.4 var(--ui); color: var(--muted); }
+.memories li button { display: grid; gap: 4px; width: calc(100% + 24px); margin-inline: -12px; padding: 12px; text-align: left; }
+.memory-date { font-size: 14px; color: var(--muted); }
+.memory-date b { font-size: 16px; font-weight: 700; color: var(--accent); margin-right: 6px; }
+.memory-text { font: 17px/1.55 var(--text); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.memories img { display: block; height: 96px; width: auto; max-width: 200px; object-fit: cover; border-radius: 14px; margin-top: 4px; }
+
+/* Aviso de copia */
+.reminder { order: 7; flex: none; display: flex; align-items: center; gap: 4px 10px; padding: 2px 2px 2px 16px; border-radius: 18px; background: var(--cover-up); font-size: 14px; line-height: 1.35; transition: background-color .5s; }
+.reminder p { flex: 1; padding-block: 8px; }
+.reminder .link { min-height: 44px; white-space: nowrap; }
+
+/* El año entero */
+.modal.wide { width: min(1080px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+.modal.wide .modal-body { padding-top: 0; gap: 10px; }
+.year-head { display: flex; align-items: center; gap: 4px; margin-left: -12px; }
+.year-head .big { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
+.year-head .hint { margin-left: 12px; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 
 /* Botones y ventanas */
 .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 23px; font-weight: 600; }
@@ -203,7 +227,7 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
   .cover-actions { order: 0; margin: 0 -8px 0 0; }
   .cover-actions button { padding: 4px 3px; font-size: 13px; min-width: 48px; min-height: 50px; }
   .tools .wide { display: none; }
-  .search, .calendar, .results { grid-column: 1 / -1; }
+  .search, .calendar, .results, .reminder { grid-column: 1 / -1; }
   .calendar { width: 100%; max-width: 480px; margin-inline: auto; }
   .days { --cell: 42px; }
   .results { max-height: 45dvh; }
@@ -214,6 +238,10 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
   /* En el celular, las ventanas suben desde abajo. */
   .modal, .modal.small { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; border-radius: 28px 28px 0 0; }
   .modal[open] { animation-name: up; }
+  .modal.wide { width: 100%; max-height: 94dvh; }
+  .modal.wide .modal-body { padding-inline: 12px; }
+  .year-head { margin-left: 0; }
+  .months { grid-template-columns: 1fr 1fr; gap: 8px; }
   .versions { grid-template-columns: 1fr; }
   .modal footer { flex-wrap: wrap; }
   .modal footer p:not(:empty) { flex-basis: 100%; }
@@ -225,10 +253,14 @@ h1 { display: flex; align-items: center; gap: 18px; line-height: 1; animation: s
 }
 @media (max-width: 345px) {
   .cover-actions button { font-size: 0; min-width: 44px; }
+  .months { grid-template-columns: 1fr; }
 }
 
 @media (hover: hover) {
   .day:not(.on):not(:disabled):hover, .cover .round:hover, .cover-actions button:hover, .results li button:hover { background: var(--cover-up); }
+  .reminder .round:hover { background: var(--cover); }
+  .memories li button:hover { background: var(--raise); }
+  .month button:not(.has):hover { background: var(--cover-up); }
   .turn button:not(:disabled):hover, .quiet:not(:disabled):hover, .modal header .round:hover { background: var(--line); }
 }
 

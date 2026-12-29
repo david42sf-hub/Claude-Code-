@@ -48,6 +48,13 @@ export function allDays(): Promise<Day[]> {
   })
 }
 
+/** Qué días tienen texto y cuáles fotos, entre dos fechas (incluidas). */
+export async function writtenDays(from: DayKey, to: DayKey): Promise<{ text: Set<DayKey>; photos: Set<DayKey> }> {
+  const entries = await db.entries.where('date').between(from, to, true, true).toArray()
+  const photos = (await db.photos.where('date').between(from, to, true, true).keys()) as DayKey[]
+  return { text: new Set(entries.filter(hasText).map((d) => d.date)), photos: new Set(photos) }
+}
+
 export const photosOf = (date: DayKey): Promise<Photo[]> => db.photos.where('date').equals(date).sortBy('createdAt')
 
 export function saveDay(date: DayKey, text: string): Promise<void> {

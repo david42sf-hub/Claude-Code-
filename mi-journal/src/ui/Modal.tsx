@@ -6,9 +6,10 @@ interface Props {
   onClose: () => void
   children: ReactNode
   small?: boolean
+  wide?: boolean
 }
 
-export function Modal({ title, onClose, children, small }: Props) {
+export function Modal({ title, onClose, children, small, wide }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -19,7 +20,7 @@ export function Modal({ title, onClose, children, small }: Props) {
   return (
     <dialog
       ref={ref}
-      className={small ? 'modal small' : 'modal'}
+      className={`modal${small ? ' small' : ''}${wide ? ' wide' : ''}`}
       aria-labelledby={id}
       onCancel={(e) => {
         // El selector de archivos también emite 'cancel' y burbujea hasta aquí.

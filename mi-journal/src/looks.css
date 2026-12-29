@@ -149,8 +149,18 @@
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .looks label { position: relative; display: grid; gap: 4px; align-content: start; cursor: pointer; }
 .looks input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+/* Una muestra parte de los tonos de base, no de los del tema puesto: si no, hereda su letra. */
+.look { --cover-ink: oklch(.975 .012 var(--h)); --cover-soft: oklch(.83 .06 var(--h)); --on-day: oklch(.33 var(--c) var(--h)); --dot: oklch(.84 .12 calc(var(--h) + 35)); }
 .look { position: relative; isolation: isolate; overflow: hidden; display: block; height: 184px; border-radius: 20px; background: var(--cover); color: var(--cover-ink); padding: 8px 14px; font: var(--display-weight) 44px/1.15 var(--display); letter-spacing: var(--display-gap); transition: transform .3s var(--spring); }
 .look[data-look='meses'] { background: linear-gradient(135deg in oklch longer hue, oklch(.36 .11 5), oklch(.36 .11 4)); color: #fff; }
+/* Un mes en la vista del año, con los colores de su tema */
+.month { --soft: color-mix(in oklab, var(--cover-ink) 76%, var(--cover)); height: auto; border-radius: 18px; padding: 6px 10px 10px; font: 14px/1 var(--ui); letter-spacing: 0; }
+.month-name { font: max(var(--display-weight), 400) 19px/1 var(--display); letter-spacing: var(--names-gap); text-transform: var(--caps); min-height: 40px; padding: 0 6px; }
+.month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.month-days button { height: 26px; border-radius: 9px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.month-days .has { background: var(--cover-ink); color: var(--on-day); font-weight: 800; }
+.month-days .now { outline: 2px solid var(--dot); outline-offset: -2px; }
+.month :focus-visible { outline: 2px solid var(--dot); outline-offset: 1px; }
 .looks b { font-size: 16px; }
 .looks small { font-size: 14px; line-height: 1.4; color: var(--muted); }
 .looks input:checked + .look, .looks input:checked + .year { outline: 3px solid var(--picked); outline-offset: 3px; transform: scale(.97); }
@@ -159,3 +169,9 @@
 .day.outside { opacity: 1; }
 /* En ventanas bajas solo cabría una tira del dibujo. */
 @media (min-width: 861px) and (max-height: 690px) { .cover .art { display: none; } }
+@media (max-width: 480px) {
+  .month { padding: 4px 5px 7px; font-size: 13px; }
+  .month-name { font-size: 17px; }
+  .month-days { gap: 1px; }
+  .month-days button { height: 28px; }
+}

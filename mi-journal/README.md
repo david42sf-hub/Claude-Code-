@@ -41,6 +41,8 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 | `src/db.ts` | Base de datos (Dexie): un registro por día, con la fecha local `AAAA-MM-DD` como clave |
 | `src/autosave.ts` | Autoguardado, reintentos y borrador de emergencia al cerrar |
 | `src/backup.ts` | Copia de seguridad y restauración |
+| `src/copy.ts` | Hace la copia y decide cuándo recordarla: a las dos semanas, si hay algo nuevo |
+| `src/memories.ts` | «Tal día como hoy»: el mismo día del mes anterior y de otros años |
 | `src/save.ts` | Entrega los archivos: descarga normal o a través de Claude |
 | `src/csv.ts` | Lee CSV de otras apps y los convierte en días |
 | `src/photos.ts` | Reduce y guarda las fotos |

@@ -1,11 +1,14 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { flush } from '../autosave'
 import { deleteDay, undeleteDay } from '../db'
 import { addDays, longDate, monthOf, todayKey, type DayKey } from '../dates'
 import { keepLook, lookOf, paint, savedLook } from '../looks'
 import { termsOf } from '../search'
-import { BackupDialog } from './BackupDialog'
+import { copyReminder, makeCopy, remindLater } from '../copy'
+import { SaveError } from '../save'
+import { BackupDialog, madeText } from './BackupDialog'
 import { Art } from './Art'
 import { Calendar } from './Calendar'
 import { Editor } from './Editor'
@@ -15,6 +18,7 @@ import { LookDialog } from './LookDialog'
 import { ImportDialog } from './ImportDialog'
 import { Modal } from './Modal'
 import { SearchResults } from './SearchResults'
+import { YearDialog } from './YearDialog'
 
 export interface Toast {
   text: string
@@ -28,8 +32,12 @@ export function App() {
   const [month, setMonth] = useState(monthOf(today))
   const [query, setQuery] = useState('')
   const [look, setLook] = useState(savedLook)
-  const [dialog, setDialog] = useState<'importar' | 'descargar' | 'copia' | 'temas' | 'borrar' | null>(null)
+  const [dialog, setDialog] = useState<'importar' | 'descargar' | 'copia' | 'temas' | 'borrar' | 'año' | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
+  const [copying, setCopying] = useState(false)
+  // Se vuelve a mirar al cambiar el día, al hacer una copia o al cerrar el aviso.
+  const [copyCheck, setCopyCheck] = useState(0)
+  const reminder = useLiveQuery(() => copyReminder(), [today, copyCheck, dialog])
   const sheet = useRef<HTMLElement>(null)
 
   const deferred = useDeferredValue(query)
@@ -77,6 +85,26 @@ export function App() {
   async function openDialog(which: 'importar' | 'descargar' | 'copia') {
     if (await flush()) setDialog(which)
     else setToast({ text: 'Lo último que escribiste aún no se ha podido guardar.' })
+  }
+
+  async function copyNow() {
+    setCopying(true)
+    try {
+      await flush()
+      setToast({ text: madeText(await makeCopy()) })
+    } catch (e) {
+      console.error(e)
+      setToast({ text: e instanceof SaveError ? e.message : 'No se pudo crear la copia. Tus textos siguen intactos; prueba otra vez.' })
+    }
+    setCopying(false)
+    setCopyCheck((n) => n + 1)
+  }
+
+  /** Abre un día desde lejos (el año, un recuerdo) y lleva la vista al principio de su hoja. */
+  function goToDay(day: DayKey) {
+    setDialog(null)
+    openDay(day)
+    requestAnimationFrame(() => sheet.current?.scrollIntoView({ block: 'start' }))
   }
 
   async function removeDay() {
@@ -157,11 +185,32 @@ export function App() {
             onMonth={setMonth}
             today={today}
             selected={date}
+            onYear={() => setDialog('año')}
             onDay={(day) => {
               openDay(day)
               requestAnimationFrame(() => sheet.current?.scrollIntoView({ block: 'nearest' }))
             }}
           />
+        )}
+        {reminder && (
+          <div className="reminder">
+            <p>{reminder}</p>
+            <button type="button" className="link" onClick={() => void copyNow()} disabled={copying}>
+              {copying ? 'Preparando…' : 'Hacer copia'}
+            </button>
+            <button
+              type="button"
+              className="round"
+              aria-label="Recordármelo en una semana"
+              title="Recordármelo en una semana"
+              onClick={() => {
+                remindLater()
+                setCopyCheck((n) => n + 1)
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
         )}
         <Art look={lookOf(look, month)} />
       </aside>
@@ -178,12 +227,24 @@ export function App() {
             <Icon name="right" />
           </button>
         </nav>
-        <Editor key={date} date={date} dir={dir} terms={terms} onDelete={() => setDialog('borrar')} onToast={setToast} />
+        <Editor key={date} date={date} dir={dir} terms={terms} isToday={date === today} onOpen={goToDay} onDelete={() => setDialog('borrar')} onToast={setToast} />
       </main>
 
       {dialog === 'importar' && <ImportDialog onClose={() => setDialog(null)} />}
       {dialog === 'descargar' && <ExportDialog date={date} onClose={() => setDialog(null)} />}
       {dialog === 'copia' && <BackupDialog onClose={() => setDialog(null)} />}
+      {dialog === 'año' && (
+        <YearDialog
+          year={Number(month.slice(0, 4))}
+          today={today}
+          onDay={goToDay}
+          onMonth={(m) => {
+            setMonth(m)
+            setDialog(null)
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'temas' && (
         <LookDialog
           choice={look}
