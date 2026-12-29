@@ -20,7 +20,7 @@ interface Toast {
 
 export function App() {
   const [today, setToday] = useState(todayKey)
-  const [date, setDate] = useState<DayKey>(today)
+  const [{ date, dir }, setOpen] = useState<{ date: DayKey; dir: number }>({ date: today, dir: 0 })
   const [month, setMonth] = useState(monthOf(today))
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<'descargar' | 'copia' | 'borrar' | null>(null)
@@ -31,7 +31,7 @@ export function App() {
   const terms = useMemo(() => termsOf(deferred), [deferred])
 
   const openDay = useCallback((day: DayKey) => {
-    setDate(day)
+    setOpen((o) => (day === o.date ? o : { date: day, dir: day < o.date ? -1 : 1 }))
     setMonth(monthOf(day))
   }, [])
 
@@ -61,6 +61,13 @@ export function App() {
     const timer = setTimeout(() => setToast(null), 30_000)
     return () => clearTimeout(timer)
   }, [toast])
+
+  // Cada mes tiñe la app de su color (los tonos están en styles.css).
+  useEffect(() => {
+    document.documentElement.dataset.month = month.slice(5)
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--bar')
+    document.querySelectorAll('meta[name=theme-color]').forEach((m) => m.setAttribute('content', color))
+  }, [month])
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -155,15 +162,17 @@ export function App() {
 
       <main ref={sheet}>
         <nav className="turn" aria-label="Cambiar de día">
-          <button type="button" onClick={() => openDay(addDays(date, -1))} aria-label="Día anterior">
-            <Icon name="left" /> <span>Anterior</span>
+          <button type="button" className="round" onClick={() => openDay(addDays(date, -1))} aria-label="Día anterior" title="Día anterior">
+            <Icon name="left" />
           </button>
-          <button type="button" onClick={() => openDay(today)} disabled={date === today}>Ir a hoy</button>
-          <button type="button" onClick={() => openDay(addDays(date, 1))} aria-label="Día siguiente">
-            <span>Siguiente</span> <Icon name="right" />
+          <button type="button" className="pill" onClick={() => openDay(today)} disabled={date === today}>
+            {date === today ? 'Hoy' : 'Ir a hoy'}
+          </button>
+          <button type="button" className="round" onClick={() => openDay(addDays(date, 1))} aria-label="Día siguiente" title="Día siguiente">
+            <Icon name="right" />
           </button>
         </nav>
-        <Editor key={date} date={date} terms={terms} onDelete={() => setDialog('borrar')} />
+        <Editor key={date} date={date} dir={dir} terms={terms} onDelete={() => setDialog('borrar')} />
       </main>
 
       {dialog === 'descargar' && <ExportDialog date={date} onClose={() => setDialog(null)} />}

@@ -1,19 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { edit, flush, isStale, resetStatus, unsavedText, useSaveStatus } from '../autosave'
 import { db, hasText } from '../db'
-import { longDate, type DayKey } from '../dates'
+import { longDate, monthName, weekday, type DayKey } from '../dates'
 import { pieces } from '../search'
 import { Icon } from './Icon'
 
 interface Props {
   date: DayKey
+  /** Hacia dónde se pasó la página: -1 atrás, 1 adelante, 0 al abrir la app. */
+  dir: number
   terms: string[]
   onDelete: () => void
 }
 
 /** La hoja de un día. Se monta de nuevo (key) cada vez que se abre otro. */
-export function Editor({ date, terms, onDelete }: Props) {
+export function Editor({ date, dir, terms, onDelete }: Props) {
   // null = aún no se sabe qué hay en ese día; hasta entonces no se puede escribir encima.
   const [text, setText] = useState<string | null>(() => unsavedText(date) ?? null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -57,9 +59,16 @@ export function Editor({ date, terms, onDelete }: Props) {
 
   const saved = status === 'saved' || (status === 'idle' && hasText(entry))
   return (
-    <article className="sheet">
+    <article className="sheet" style={{ '--dir': dir } as CSSProperties}>
       <div className="sheet-head">
-        <h1>{longDate(date)}</h1>
+        <h1>
+          <span className="sr">{longDate(date)}</span>
+          <span className="number" aria-hidden="true">{Number(date.slice(8))}</span>
+          <span className="names" aria-hidden="true">
+            <b>{weekday(date)}</b>
+            {monthName(date.slice(0, 7))}
+          </span>
+        </h1>
         <div className="sheet-tools">
           <p className={`status ${status}`} role="status">
             {status === 'saving' ? 'Guardando…' : status === 'error' ? (

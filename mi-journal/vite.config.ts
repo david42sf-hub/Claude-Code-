@@ -31,7 +31,7 @@ const paraClaude: Plugin = {
         .replace(
           '</title>',
           `</title>
-    <meta name="claude:search" content="Un journal personal en español para escribir libremente cada día. Calendario mensual en una tapa color vino y una hoja en blanco por día, con guardado automático, buscador, descargas en PDF, Word, TXT, Markdown, CSV y JSON, y copia de seguridad que se puede restaurar. También: diario, cuaderno, bitácora." />`,
+    <meta name="claude:search" content="Un journal personal en español para escribir libremente cada día. Calendario mensual en una portada que cambia de color cada mes y una hoja en blanco por día, con la fecha en grande, con guardado automático, buscador, descargas en PDF, Word, TXT, Markdown, CSV y JSON, y copia de seguridad que se puede restaurar. También: diario, cuaderno, bitácora." />`,
         ),
   },
 }

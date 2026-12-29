@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useRef, useState, type CSSProperties } from 'react'
 import { db, hasText } from '../db'
 import { addMonths, longDate, monthGrid, monthName, monthOf, MONTHS, capitalize, type DayKey } from '../dates'
 import { Icon } from './Icon'
@@ -20,6 +21,12 @@ const WEEK = [
 
 export function Calendar({ month, onMonth, today, onDay, selected, marked }: Props) {
   const grid = monthGrid(month)
+  const [turn, setTurn] = useState({ month, dir: 0 })
+  if (turn.month !== month) setTurn({ month, dir: month < turn.month ? -1 : 1 })
+  const at = selected ? grid.indexOf(selected) : -1
+
+  // En pantallas táctiles, deslizar el calendario cambia de mes.
+  const touch = useRef<{ x: number; y: number } | null>(null)
   const written = useLiveQuery(async () => {
     const days = await db.entries.where('date').between(grid[0], grid[41], true, true).toArray()
     return new Set(days.filter(hasText).map((d) => d.date))
@@ -33,7 +40,21 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
   const go = (y: number, m: number) => onMonth(`${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`)
 
   return (
-    <section className="calendar" aria-label={`Calendario, ${monthName(month)}`}>
+    <section
+      className="calendar"
+      aria-label={`Calendario, ${monthName(month)}`}
+      style={{ '--dir': turn.dir } as CSSProperties}
+      onTouchStart={(e) => {
+        touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
+      }}
+      onTouchEnd={(e) => {
+        if (!touch.current) return
+        const dx = e.changedTouches[0].clientX - touch.current.x
+        const dy = e.changedTouches[0].clientY - touch.current.y
+        touch.current = null
+        if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) onMonth(addMonths(month, dx < 0 ? 1 : -1))
+      }}
+    >
       <div className="calendar-head">
         <button type="button" className="round" onClick={() => onMonth(addMonths(month, -1))} aria-label="Mes anterior">
           <Icon name="left" />
@@ -60,6 +81,10 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
         ))}
       </div>
       <div className="days">
+        {at >= 0 && !marked && (
+          <span className="cursor" aria-hidden="true" style={{ transform: `translate(${(at % 7) * 100}%, ${Math.floor(at / 7) * 100}%)` }} />
+        )}
+        <div className="days-grid" key={month}>
         {grid.map((day) => {
           const has = written?.has(day) ?? false
           const pressed = marked ? marked.has(day) : day === selected
@@ -84,6 +109,7 @@ export function Calendar({ month, onMonth, today, onDay, selected, marked }: Pro
             </button>
           )
         })}
+        </div>
       </div>
     </section>
   )
