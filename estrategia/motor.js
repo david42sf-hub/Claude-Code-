@@ -186,17 +186,80 @@ function cumple(g) {
   }
 }
 
+/** Ejemplos dibujados para la estrategia (retest, rebotes, VWAP, delta). No forman parte del entrenador. */
+function crearEjemplo(tipo, R) {
+  const u = (a, b) => a + R() * (b - a), v = [], m = { 9: 0, 14: 0, 21: 0 }, marcas = [], abajo = [], cinco = tipo.startsWith('ema14');
+  let c = BASE - (cinco ? 60 : u(10, 20)); for (const n in m) m[n] = c;
+  const add = (cl, up, dn, vol, d) => { const o = c; v.push({ o: q(o), c: q(cl), h: q(Math.max(o, cl) + up), l: q(Math.min(o, cl) - dn), v: Math.round(vol), d: Math.round(d) }); c = cl; for (const n in m) m[n] += (2 / (+n + 1)) * (cl - m[n]); };
+  const marca = (b) => { marcas.push(v.length - 1); abajo.push(!!b); };
+  /** Vela que baja a tocar `p` con la mecha y cierra por encima. */
+  const toca = (p, cierre, d) => { const cl = p + cierre; add(cl, u(0.5, 3), Math.max(0, Math.min(c, cl) - p + u(0.5, 2.5)), u(1500, 2200), d); };
+  if (cinco) {
+    for (let i = 0; i < 26; i++) { const n = c + (i % 6 > 3 ? -u(1, 7) : u(3, 9)); add(n, u(1, 4), u(1, 4), u(2000, 4200), (n - c) * u(20, 40)); }
+    add(c - u(5, 8), 1, 2, u(2200, 3000), -u(150, 350));
+    if (tipo === 'ema14si') { toca(m[14], u(2, 4), -u(50, 200)); marca(1); add(c + u(9, 13), 1.5, 1, u(3600, 4800), u(500, 900)); marca(); add(c + u(5, 9), 2, 1.5, u(3000, 4000), u(300, 600)); }
+    else { add(m[14] - u(4, 7), 1, 2, u(3400, 4600), -u(400, 800)); marca(1); add(c + u(1, 3), 2, 2, u(1800, 2600), u(50, 150)); add(m[14] - u(8, 13), 1, 2, u(3000, 4200), -u(300, 700)); marca(1); }
+    return { v, marcas, abajo, niveles: {}, semilla: BASE - 60, volSemilla: 60000, tipo, cinco };
+  }
+  for (let i = 0; i < PRE; i++) { const n = c + (BASE - c) * 0.12 + u(-4, 4); add(n, u(0.5, 3), u(0.5, 3), u(250, 700), (n - c) * u(6, 16)); }
+  const abre = u(12, 18); add(c + abre, u(3, 7), u(3, 7), u(5200, 7200), abre * u(18, 30));
+  const centro = c - 3, H = () => Math.max(...v.slice(PRE, PRE + 15).map((x) => x.h));
+  for (let i = 1; i < 15; i++) { const n = centro + 12 * ((i > 10 ? 0.5 : 0) + u(-0.5, 0.5)); add(n, u(1, 4), u(1, 4), u(1500, 2700), (n - c) * u(15, 40)); }
+  const rompe = () => { add(H() + u(5, 8), u(0.5, 2), u(0.5, 2), u(4300, 6000), u(700, 1200)); marca(); };
+  const sube = (k, a, b) => { for (let i = 0; i < k; i++) { const n = c + u(a, b); add(n, u(1, 3), u(1, 3), u(2400, 3600), u(200, 600)); } };
+  const entra = () => { add(c + u(8, 12), u(0.5, 2), u(0.5, 2), u(3900, 5200), u(600, 1000)); marca(); };
+  if (tipo === 'retest') { rompe(); sube(2, 4, 8); add(c - u(4, 7), 1.5, 1.5, u(1500, 2100), -u(80, 260)); toca(H(), u(2, 4), -u(50, 200)); marca(1); entra(); }
+  if (tipo === 'ema9') { rompe(); sube(5, 4, 9); add(c - u(2, 5), 1.5, 1.5, u(1500, 2100), -u(80, 260)); toca(m[9], u(1.5, 4), -u(50, 200)); marca(1); entra(); }
+  if (tipo === 'ema21') { rompe(); sube(8, 5, 9); add(c - u(6, 10), 1, 2, u(1800, 2400), -u(200, 400)); add(m[9] - u(1, 4), 1, 2, u(1800, 2400), -u(200, 400)); add(m[14] - u(0, 2), 1, 1, u(1700, 2300), -u(150, 350)); toca(m[21], u(1.5, 4), -u(50, 200)); marca(1); entra(); }
+  const g = { v, marcas, abajo, niveles: {}, semilla: BASE - u(14, 26), volSemilla: 60000, tipo };
+  if (tipo === 'vwapR') {
+    g.semilla = BASE - 3; g.volSemilla = 160000;
+    const w = () => indicadores(g).vwap.at(-1); let k = 0;
+    while (c > w() + 9 && k++ < 7) { const n = c - u(2, 6); add(n, u(1, 3), u(1, 3), u(1500, 2300), -u(80, 300)); }
+    toca(w(), u(1.5, 4), -u(300, 600)); marca(1); entra();
+  }
+  if (tipo === 'delta') {
+    for (let i = 0; i < 3; i++) { const n = c - u(2, 5); add(n, u(1, 3), u(1, 3), u(1600, 2400), -u(150, 350)); }
+    add(c + u(4, 7), u(0.5, 1.5), u(3, 6), u(4200, 5600), -u(900, 1400)); marca(1); entra();
+  }
+  return g;
+}
+function cumpleEjemplo(g) {
+  const { v, tipo } = g, i = indicadores(g), n = v.length - 1, x = v[n], t = v[n - 1], w = i.vwap[n], pila = (k) => i.ema9[k] > i.ema14[k] && i.ema14[k] > i.ema21[k];
+  if (v.some((k) => k.h < Math.max(k.o, k.c) || k.l > Math.min(k.o, k.c))) return false;
+  if (g.cinco) { const [a, b] = g.marcas; if (tipo === 'ema14si') return pila(a) && v[a].l <= i.ema14[a] && v[a].c > i.ema14[a] && v[b].c > i.ema9[b] && x.c > i.ema9[n]; return pila(a - 1) && v.slice(a - 2, a).every((k, j) => k.c > i.ema14[a - 2 + j]) && [a, a + 1, b].every((k) => v[k].c < i.ema14[k]); }
+  const r = v.slice(PRE, PRE + 15); g.H = Math.max(...r.map((k) => k.h)); g.L = Math.min(...r.map((k) => k.l)); g.finRango = PRE + 15;
+  const verde = x.c > x.o, tras = v.slice(g.marcas[0], n + 1).every((k) => k.c > g.H);
+  switch (tipo) {
+    case 'retest': return verde && tras && t.l <= g.H + 1 && t.c > g.H && x.c > w && pila(n);
+    case 'ema9': return verde && tras && pila(n) && t.l <= i.ema9[n - 1] && t.c > i.ema9[n - 1] && v.slice(g.marcas[0], n - 1).every((k, j) => k.l > i.ema9[g.marcas[0] + j]);
+    case 'ema21': return verde && tras && pila(n - 1) && t.l <= i.ema21[n - 1] && t.c > i.ema21[n - 1] && x.c > i.ema9[n] && v.slice(g.marcas[0], n - 1).every((k, j) => k.l > i.ema21[g.marcas[0] + j]);
+    case 'vwapR': return verde && t.l <= i.vwap[n - 1] && t.c > i.vwap[n - 1] && x.c > w + 6 && v.slice(PRE + 1, n - 1).every((k, j) => k.l > i.vwap[PRE + 1 + j]);
+    case 'delta': return verde && t.c > t.o && t.d < -800 && t.c > i.vwap[n - 1] && x.c > w;
+  }
+}
+const espejar = (g) => {
+  const f = (p) => 2 * BASE - p;
+  g.v = g.v.map((x) => ({ ...x, o: f(x.o), c: f(x.c), h: f(x.l), l: f(x.h), d: -x.d, big: x.big ? 'l' : undefined }));
+  if (g.H !== undefined) [g.H, g.L] = [f(g.L), f(g.H)];
+  g.semilla = f(g.semilla); if (g.niveles.lonH) g.niveles = { lonL: f(g.niveles.lonH) };
+};
+export const EJEMPLOS = ['retest', 'ema9', 'ema14si', 'ema14no', 'ema21', 'vwapR', 'delta'];
+export function ejemplo(tipo, seed, espejo) {
+  if (TIPOS[tipo]) return escenario(tipo, seed, espejo);
+  const R = azar(seed); let g;
+  for (let i = 0; i < 20000; i++) { g = crearEjemplo(tipo, R); if (cumpleEjemplo(g)) break; g = null; }
+  if (!g) throw new Error('No se pudo generar ' + tipo);
+  if (espejo) espejar(g);
+  return Object.assign(g, { ind: indicadores(g), pre: g.cinco ? 0 : PRE, espejo: !!espejo, lado: espejo ? 'corto' : 'largo' });
+}
+
 /** Escenario con respuesta conocida. `espejo` lo invierte para que haya largos y cortos por igual. */
 export function escenario(tipo, seed, espejo) {
   const R = azar(seed); let g;
   for (let i = 0; i < 4000; i++) { g = crear(tipo, R); if (cumple(g)) break; g = null; }
   if (!g) throw new Error('No se pudo generar ' + tipo);
-  if (espejo) {
-    const f = (p) => 2 * BASE - p;
-    g.v = g.v.map((x) => ({ ...x, o: f(x.o), c: f(x.c), h: f(x.l), l: f(x.h), d: -x.d, big: x.big ? 'l' : undefined }));
-    [g.H, g.L] = [f(g.L), f(g.H)]; g.semilla = f(g.semilla);
-    if (g.niveles.lonH) g.niveles = { lonL: f(g.niveles.lonH) };
-  }
+  if (espejo) espejar(g);
   g.ind = indicadores(g); g.pre = PRE; g.espejo = !!espejo;
   const T = TIPOS[tipo], sube = tipo === 'B' ? !!espejo : !espejo;
   g.accion = T.no || T.falla ? 'fuera' : sube ? 'largo' : 'corto';

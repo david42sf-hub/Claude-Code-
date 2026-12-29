@@ -74,7 +74,7 @@ Al publicarla con Claude se declaran los permisos `db`, `user`, `sample` y `mcp`
 `estrategia/` es una página aparte, sin compilación, para operar siguiendo la estrategia de scalping:
 
 - **Sesión**: niveles, confluencias y límites del día dan un veredicto (entra, espera, no entres, para) y registran cada trade como dentro o fuera de plan.
-- **Estrategia**: todo es editable; cada edición archiva la versión anterior.
+- **Estrategia**: todo es editable; cada edición archiva la versión anterior. Incluye ejemplos dibujados de cada entrada, cada confluencia y cada caso de no entrar, en largo y en corto.
 - **Entrenar**: velas simuladas de 1 minuto. La respuesta correcta sale de la estrategia vigente, no del resultado.
 - **Resultados**: lee de TradeZella (solo lectura) las métricas de los playbooks asignados a cada setup.
 

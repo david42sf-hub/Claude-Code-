@@ -13,7 +13,7 @@ const vacioTicket = (dia) => ({ dia, setup: '', lado: '', rango: '', pasos: {}, 
 
 let est = M.clon(ORIGINAL), ny = M.nuevaYork(), dia = { fecha: ny.dia, niveles: {}, trades: [], abierto: null };
 let ticket = local.get('ticket'); if (ticket?.dia !== ny.dia) ticket = vacioTicket(ny.dia);
-let entreno = { por: {}, racha: 0, mejor: 0 }, versiones = [], dias = [], noticias = [], editando = false, antes = null, deshacer = [], sonido = null, ejemplo = { A: false, B: true };
+let entreno = { por: {}, racha: 0, mejor: 0 }, versiones = [], dias = [], noticias = [], editando = false, antes = null, deshacer = [], sonido = null;
 let ej = null, tz = { estado: 'nada' }, periodo = local.get('periodo') || 'todo', playbooks = null;
 
 // ---------- guardado ----------
@@ -181,17 +181,46 @@ const listaPb = (p, t) => `<details data-d="${p}" ${abiertos.has(p) ? 'open' : '
 const abiertos = new Set();
 const TIPO = [['condicion', 'Condición (se marca)'], ['confluencia', 'Confluencia (se calcula)'], ['entrada', 'Cómo entro'], ['salida', 'Cuándo salgo']];
 
+// Cada ejemplo: título, [tipo, semilla, espejo] a izquierda y derecha, y lo que señala cada número.
+const LC = ['Largo', 'Corto'], AB = ['Por arriba', 'Por abajo'];
+const EJ = {
+  Avol: { n: 'Ruptura del volumétrico', s: 21, op: 1, notas: ['La vela rompe y cierra fuera de la primera vela de 1 minuto, con volumen alto y delta a favor. Entro en ese cierre.'] },
+  A15: { n: 'Ruptura del rango de 15 minutos', s: 11, op: 1, notas: ['La vela rompe y cierra fuera del rango, con EMAs, VWAP y delta a favor. Entro en ese cierre.'] },
+  retest: { n: 'Entrada en el retest', s: 5, op: 1, notas: ['Ruptura con cierre fuera del rango.', 'El precio vuelve a tocar el borde y no cierra dentro. Si cierra dentro, salgo.', 'Rebota a favor de la ruptura: entro.'] },
+  B: { n: 'Ruptura fallida del rango de 15 minutos', s: 4, op: 1, notas: ['Sale del rango, pero cierra otra vez dentro, con un big trade en el extremo.', 'El segundo intento también es rechazado, con divergencia de delta. Entro hacia dentro del rango.'] },
+  ema9: { n: 'Rebote en la EMA 9', s: 9, op: 1, notas: ['Ruptura que da la dirección.', 'Retroceso corto: toca la EMA 9 y cierra al lado de la tendencia.', 'La vela siguiente confirma el rebote. Exige una entrada precisa.'] },
+  ema14: { n: 'Cierres respecto a la EMA 14, en velas de 5 minutos', c: ['La tendencia sigue', 'La tendencia se frena'], par: [['ema14si', 3, false], ['ema14no', 8, false]], notas: ['El precio llega a la EMA 14. Si la tendencia sigue, cierra por encima; si se frena, cierra por debajo.', 'Si sigue, rebota y continúa. Si se frena, los cierres se quedan al otro lado. En una tendencia bajista es al revés.'] },
+  ema21: { n: 'Retroceso profundo a la EMA 21', s: 6, op: 1, notas: ['Ruptura que da la dirección.', 'El precio pasa por las tres EMAs, toca la 21 y cierra al lado de la tendencia.', 'Rebota: aquí tengo más confianza a favor de la tendencia.'] },
+  vwapR: { n: 'Rechazo en el VWAP', s: 12, op: 1, notas: ['El precio toca el VWAP y no cierra al otro lado.', 'Entra fuerza que lo rechaza: busco entrada en la dirección del rechazo.'] },
+  delta: { n: 'Divergencia de delta', s: 7, notas: ['Delta muy negativo con vela positiva (largo): ganan los compradores. Delta muy positivo con vela negativa (corto): ganan los vendedores.', 'El precio sigue hacia el lado que ganó.'] },
+  Nvol: { n: 'Volumétrico rechazado', s: 3, c: AB, notas: ['Había roto, pero esta vela lo devuelve dentro: no hago nada.'] },
+  Nvwap: { n: 'Precio pegado al VWAP', s: 5, c: AB, notas: ['Las velas no se despegan del VWAP: acumulación, espero.'] },
+  Nbarrido: { n: 'Barrido de Londres o Asia', s: 8, c: AB, notas: ['Barre el nivel y reacciona fuerte en contra: espero a que rompa y cierre otra vez al otro lado.'] },
+  Ndebil: { n: 'Ruptura sin confluencia', s: 6, c: AB, notas: ['Cierra fuera del rango, pero con poco volumen y con VWAP y delta en contra: no es mi entrada.'] },
+};
+const DIBUJOS = [['', 'Ninguno'], ['ruptura', 'Ruptura (volumétrico, rango y retest)'], ['fallida', 'Ruptura fallida'], ['ema9', 'Rebote en EMA 9'], ['ema21', 'Retroceso a EMA 21'], ['vwapR', 'Rechazo en VWAP'], ['delta', 'Divergencia de delta']];
+const ejDe = (s) => (s.dibujo === 'ruptura' ? [...(s.rangos.includes('vol') ? ['Avol'] : []), ...(s.rangos.includes('r15') ? ['A15', 'retest'] : [])] : s.dibujo === 'fallida' ? ['B'] : EJ[s.dibujo] ? [s.dibujo] : []);
+const LECT = { ema9: 'ema9', ema14: 'ema14', ema21: 'ema21', vwap: 'vwapR', delta: 'delta' }, NOES = { n1: 'Nvol', n2: 'Nvwap', n3: 'Nbarrido' };
+const lecturas = () => est.tools.filter((t) => LECT[t.id]).map((t) => LECT[t.id]);
+const noes = () => [...est.noEntro.filter((n) => NOES[n.id]).map((n) => NOES[n.id]), ...(est.setups.some((x) => x.id === 'A' && x.activo) ? ['Ndebil'] : [])];
+const cacheEj = {};
+function parDe(k) { const x = EJ[k], b = k === 'B'; return x.par || [[k, x.s, b], [k, x.s, !b]]; }
+const vela = ([t, sd, m]) => (cacheEj[t + sd + m] ||= M.ejemplo(t, sd, m));
+function ejLee(k, id = '') {
+  const x = EJ[k], c = x.c || LC;
+  return `<article class="ejm" id="${id || 'ej-' + k}"><h3>${x.n}</h3><div class="par" tabindex="0" role="group" aria-label="${x.n}: ${c.join(' y ')}">${[0, 1].map((i) => `<figure><figcaption class="${x.c ? '' : i ? 'neg' : 'pos'}">${c[i]}</figcaption><svg class="graf" data-ej="${k}" data-i="${i}" role="img" aria-label="${x.n}, ${c[i].toLowerCase()}"></svg></figure>`).join('')}</div>
+  <ol class="notas">${x.notas.map((n, i) => `<li><b>${i + 1}</b><span>${n}</span></li>`).join('')}</ol></article>`;
+}
 function setupLee(s) {
-  const ti = s.dibujo === 'ruptura' ? 1 : s.dibujo === 'fallida' ? 1 : 0;
-  return `<article class="setup ${s.activo ? '' : 'off'}"><div class="pila">${ti ? `<svg class="graf" data-dib="${e(s.id)}" role="img" aria-label="Ejemplo de ${e(s.nombre)}"></svg><p class="mini">Ejemplo dibujado, no son precios reales. Los números señalan los pasos.</p>` : '<p class="sub">Este setup no tiene dibujo.</p>'}</div>
-  <div class="pila"><h3 style="font-size:34px">${e(s.nombre)}${s.activo ? '' : ' (apagado)'}</h3><p class="sub">${s.rangos.map((r) => (r === 'vol' ? 'volumétrico' : 'rango de 15 minutos')).join(' o ').replace(/^./, (c) => c.toUpperCase()) || 'Sin rango'}${s.rangos.length === 1 ? ' solamente' : ''}</p>${ti ? seg('ejemplo:' + s.id, [['0', 'Ver largo'], ['1', 'Ver corto']], ejemplo[s.id] ? '1' : '0') : ''}
-  <ol class="pasos">${s.pasos.map((p, i) => `<li><b>${i + 1}</b><span>${e(p.t)}</span></li>`).join('')}</ol>
-  <p class="mini">Pide ${s.min} ${s.min === 1 ? 'confluencia' : 'confluencias'}${est.tools.some((t) => s.roles[t.id] === 'clave') ? `, con ${est.tools.filter((t) => s.roles[t.id] === 'clave').map((t) => e(t.nombre)).join(' y ')} siempre a favor` : ''}.</p></div></article>`;
+  const ks = ejDe(s), claves = est.tools.filter((t) => s.roles[t.id] === 'clave').map((t) => e(t.nombre));
+  return `<section class="setup ${s.activo ? '' : 'off'}" id="setup-${e(s.id)}"><div class="dos"><div class="pila"><h3 style="font-size:38px">${e(s.nombre)}${s.activo ? '' : ' (apagado)'}</h3><p class="sub">${s.rangos.map((r) => (r === 'vol' ? 'volumétrico' : 'rango de 15 minutos')).join(' o ').replace(/^./, (c) => c.toUpperCase()) || 'Sin rango'}${s.rangos.length === 1 ? ' solamente' : ''}. Pide ${s.min} ${s.min === 1 ? 'confluencia' : 'confluencias'}${claves.length ? `, con ${claves.join(' y ')} siempre a favor` : ''}.</p></div>
+  <ol class="pasos">${s.pasos.map((p, i) => `<li><b>${i + 1}</b><span>${e(p.t)}</span></li>`).join('')}</ol></div>
+  ${ks.length ? ks.map((k) => ejLee(k, `ej-${e(s.id)}-${k}`)).join('') : '<p class="sub">Este setup no tiene dibujo. Puedes elegirle uno al editar.</p>'}</section>`;
 }
 function setupEdita(s, i) {
   const b = `setups.${i}`;
   return `<div class="ed"><div class="r">${campo(b + '.nombre', 'Nombre del setup')}<label class="chk" style="border:0;margin-top:14px"><input type="checkbox" data-b="${b}.activo" ${s.activo ? 'checked' : ''}>Activo</label>${mov('setups', i)}</div>
-  <div class="g3">${campo(b + '.min', 'Confluencias mínimas', { num: 1 })}${campo(b + '.zona', 'Dónde entro', { ops: [['', 'En cualquier lado'], ['fuera', 'Fuera del rango'], ['dentro', 'Dentro del rango']] })}${campo(b + '.dibujo', 'Dibujo', { ops: [['', 'Ninguno'], ['ruptura', 'Ruptura'], ['fallida', 'Ruptura fallida']] })}</div>
+  <div class="g3">${campo(b + '.min', 'Confluencias mínimas', { num: 1 })}${campo(b + '.zona', 'Dónde entro', { ops: [['', 'En cualquier lado'], ['fuera', 'Fuera del rango'], ['dentro', 'Dentro del rango']] })}${campo(b + '.dibujo', 'Dibujo', { ops: DIBUJOS })}</div>
   <div class="seg">${[['vol', 'Volumétrico'], ['r15', 'Rango de 15 min']].map(([r, t]) => `<button data-a="rangoEd" data-k="${i}" data-v="${r}" aria-pressed="${s.rangos.includes(r)}">${t}</button>`).join('')}</div>
   <p class="mini">Pasos</p>${s.pasos.map((p, j) => `<div class="r"><div class="g3" style="grid-template-columns:minmax(0,2fr) minmax(130px,1fr)">${campo(`${b}.pasos.${j}.t`, `Paso ${j + 1}`, { area: 1 })}${campo(`${b}.pasos.${j}.tipo`, 'Tipo', { ops: TIPO })}</div>${mov(b + '.pasos', j)}</div>`).join('')}<div>${mas(b + '.pasos', 'Añadir paso')}</div>
   <p class="mini">Peso de cada herramienta</p><div class="g3">${est.tools.map((t) => campo(`${b}.roles.${t.id}`, t.nombre, { ops: [['no', 'Solo contexto'], ['cuenta', 'Suma'], ['clave', 'Obligatoria']] })).join('')}</div>
@@ -205,15 +234,20 @@ function vEstrategia() {
   ${!r.maxPerdida && !E ? `<section class="banda falta"><p><b>Te falta un número:</b> tu estrategia dice que paras en la pérdida máxima diaria, pero no cuánto es. Sin él, la app no puede frenarte por dinero.</p><button class="btn" data-a="editar" data-v="f-riesgo-maxPerdida" ${puede() ? '' : 'disabled'}>Definirla</button></section>` : ''}
   <section class="cifras"><div><b>${r.tp} pts</b><span>TP, ${usd(M.neto(r, r.tp))} con ${r.contratos} ${e(r.inst)}</span></div><div><b>${r.sl} pts</b><span>SL, ${usd(M.neto(r, -r.sl))} con ${r.contratos} ${e(r.inst)}</span></div><div><b id="eq">${pct(eq, 1)}</b><span>de acierto para no perder, con comisión</span></div><div><b>${r.maxTrades || '∞'}</b><span>trades al día como máximo</span></div></section>
   ${E ? `<section class="banda"><h2>Riesgo</h2><div class="g3" style="margin-top:18px">${campo('riesgo.inst', 'Instrumento', { ops: [['MNQ', 'MNQ, $2 por punto'], ['NQ', 'NQ, $20 por punto']] })}${campo('riesgo.contratos', 'Contratos', { num: 1 })}${campo('riesgo.comision', 'Comisión por contrato, ida y vuelta ($)', { num: 1 })}${campo('riesgo.tp', 'TP en puntos', { num: 1 })}${campo('riesgo.sl', 'SL en puntos', { num: 1 })}${campo('riesgo.maxTrades', 'Máximo de trades', { num: 1 })}${campo('riesgo.avisoStops', 'Avisar tras stops seguidos', { num: 1 })}${campo('riesgo.maxStops', 'Parar tras stops seguidos', { num: 1 })}${campo('riesgo.maxPerdida', 'Pérdida máxima diaria ($)', { num: 1 })}</div></section>` : ''}
-  <section class="banda"><h2 style="margin-bottom:24px">Mis entradas</h2>${est.setups.map((s, i) => (E ? setupEdita(s, i) : setupLee(s))).join('')}${E ? mas('setups', 'Añadir setup') : ''}</section>
+  <section class="banda"><h2 style="margin-bottom:${E ? 24 : 12}px">Mis entradas</h2>${E ? '' : `<p class="sub" style="max-width:70ch">Todos los ejemplos son dibujados, no precios reales. Los que muestran entrada usan tu TP de ${r.tp} y tu SL de ${r.sl} puntos.</p><div class="seg salto">${[...est.setups.flatMap((x) => ejDe(x).map((k) => [`ej-${x.id}-${k}`, k])), ...lecturas().map((k) => ['ej-' + k, k]), ...noes().map((k) => ['ej-' + k, k])].map(([id, k]) => `<button data-a="salta" data-v="${e(id)}">${EJ[k].n.split(',')[0]}</button>`).join('')}</div>`}${est.setups.map((s, i) => (E ? setupEdita(s, i) : setupLee(s))).join('')}${E ? mas('setups', 'Añadir setup') : ''}</section>
   <section class="banda paros"><h2>Cuándo no entro</h2>${E ? est.noEntro.map((n, i) => `<div class="ed"><div class="r">${campo(`noEntro.${i}.t`, 'Regla', { area: 1 })}${mov('noEntro', i)}</div></div>`).join('') + mas('noEntro', 'Añadir regla') : `<ul style="margin-top:16px">${[...est.noEntro.map((n) => n.t), ...paros].map((t) => `<li>${e(t)}</li>`).join('')}</ul>`}</section>
+  ${!E && noes().length ? `<section class="banda"><h2>Así se ve cuando no entro</h2>${noes().map((k) => ejLee(k)).join('')}</section>` : ''}
+  ${!E && lecturas().length ? `<section class="banda"><h2>Así se ven las confluencias</h2><p class="sub" style="max-width:70ch;margin-top:10px">Ninguna es la entrada por sí sola. La línea Entrada marca dónde entraría si además se cumple el resto.</p>${lecturas().map((k) => ejLee(k)).join('')}</section>` : ''}
   <section class="banda dos"><div><h2 style="margin-bottom:20px">Cómo leo el momentum</h2>${E ? est.tools.map((t, i) => `<div class="ed"><div class="r">${campo(`tools.${i}.nombre`, 'Herramienta')}${mov('tools', i)}</div>${campo(`tools.${i}.lee`, 'Qué me dice', { area: 1 })}${campo(`tools.${i}.veto`, 'Si está en contra', { ops: [['', 'No descarta nada por sí sola'], ['largo', 'Descarto largos'], ['corto', 'Descarto cortos'], ['ambos', 'Descarto la entrada']] })}</div>`).join('') + mas('tools', 'Añadir herramienta') : `<div class="tools">${est.tools.map((t) => `<div><h3>${e(t.nombre)}</h3><p>${e(t.lee)}</p></div>`).join('')}</div>`}</div>
   <div><h2 style="margin-bottom:20px">Preparación</h2>${E ? est.prep.map((p, i) => `<div class="ed"><div class="r"><div class="g3">${campo(`prep.${i}.hora`, 'Hora', { type: 'time' })}${campo(`prep.${i}.titulo`, 'Título')}${campo(`prep.${i}.nivel`, 'Qué marco', { ops: [['', 'Nada'], ['sesiones', 'Asia y Londres'], ['vol', 'Volumétrico'], ['r15', 'Rango de 15']] })}</div>${mov('prep', i)}</div>${campo(`prep.${i}.texto`, 'Qué hago', { area: 1 })}</div>`).join('') + mas('prep', 'Añadir momento') : `<ul class="agenda">${est.prep.map((p) => `<li><b>${e(p.hora.replace(/^0/, ''))}</b><span><b style="font:600 16px 'Sofia Sans'">${e(p.titulo)}</b><br>${e(p.texto)}</span></li>`).join('')}</ul>`}</div></section>
   <section class="banda dos"><div><h2 style="margin-bottom:12px">Definiciones</h2>${E ? est.defs.map((d, i) => `<div class="ed"><div class="r">${campo(`defs.${i}.nombre`, 'Término')}${mov('defs', i)}</div>${campo(`defs.${i}.t`, 'Definición', { area: 1 })}</div>`).join('') + mas('defs', 'Añadir definición') : est.defs.map((d) => `<details><summary>${e(d.nombre)}</summary><p style="padding-bottom:12px">${e(d.t)}</p></details>`).join('')}</div>
   <div>${E ? `<h2 style="margin-bottom:12px">Trades sin plan</h2><p class="sub">Playbooks de TradeZella que usas cuando entras sin razón clara.</p>${listaPb('tzSinPlan', 'Sin plan')}` : `<h2 style="margin-bottom:12px">Versiones</h2>${versiones.length ? `<ul class="ver">${versiones.map((v) => `<li><span><b>${e(new Date(v.en).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</b><small class="mini">Después cambiaste: ${e((v.cambios || []).slice(0, 4).join('; '))}${v.cambios?.length > 4 ? ` y ${v.cambios.length - 4} más` : ''}</small></span><button class="btn chico" data-a="restaurar" data-v="${e(v.id)}">Volver a esta</button></li>`).join('')}</ul>` : '<p class="sub">Cada vez que edites, la versión anterior queda guardada aquí para que puedas volver.</p>'}${M.cambios(ORIGINAL, est).length ? '<button class="btn chico" data-a="restaurar" data-v="original" style="margin-top:14px">Volver a la original del documento</button>' : ''}`}</div></section>`;
 }
 function dibujos() {
-  for (const s of $$('svg[data-dib]')) { const su = est.setups.find((x) => x.id === s.dataset.dib), corto = !!ejemplo[su.id], rup = su.dibujo === 'ruptura'; grafica(s, M.escenario(rup ? 'A15' : 'B', rup ? 11 : 4, rup ? corto : !corto), { numeros: rup ? [1] : [1, 2], alto: 400 }); }
+  for (const s of $$('svg[data-ej]')) {
+    const x = EJ[s.dataset.ej], g = vela(parDe(s.dataset.ej)[+s.dataset.i]), z = g.lado === 'corto' ? -1 : 1, p = g.v.at(-1).c, r = est.riesgo;
+    grafica(s, g, { numeros: [1, 2, 3], alto: x.op ? 360 : 320, op: x.op ? { e: p, tp: p + z * r.tp, sl: p - z * r.sl } : null });
+  }
 }
 async function archivar(vieja, nueva) {
   const c = M.cambios(vieja, nueva); if (!c.length) return;
@@ -292,7 +326,7 @@ function pintar() {
   mira?.disconnect(); redibuja.disconnect(); $('#vista').innerHTML = V[v]();
   if (v === 'sesion') { pintarSem(); mira = new IntersectionObserver(([x]) => { const b = $('#barra'); if (b) b.hidden = x.isIntersecting; }, { rootMargin: '-80px 0px 0px' }); mira.observe($('#sem')); }
   if (v === 'estrategia') dibujos(); if (v === 'entrenar') dibujarEj();
-  $$('#esc, #gr, svg[data-dib]').forEach((x) => { anchos.set(x, Math.round(x.clientWidth)); redibuja.observe(x); });
+  $$('#esc, #gr, svg[data-ej]').forEach((x) => { anchos.set(x, Math.round(x.clientWidth)); redibuja.observe(x); });
   const n = id ? document.getElementById(id) : a ? $$(`[data-a="${CSS.escape(a)}"]`).find((x) => x.dataset.v === val && x.dataset.k === k) : null;
   if (n && f !== document.body) { n.focus({ preventScroll: true }); try { if (sel != null) n.setSelectionRange(sel, sel); } catch { /* sin selección */ } }
 }
@@ -325,6 +359,7 @@ const A = {
   mas(v) { foto(); leer(v).push(nuevo(v.split('.').pop())); salvarE(); },
   quita(v) { const [l, i] = lista(v); foto(); l.splice(i, 1); salvarE(); }, sube(v) { const [l, i] = lista(v); if (!i) return; foto(); l.splice(i - 1, 0, ...l.splice(i, 1)); salvarE(); },
   rangoEd(v, b) { foto(); const s = est.setups[b.dataset.k]; s.rangos = ['vol', 'r15'].filter((x) => (x === v) !== s.rangos.includes(x)); salvarE(); },
+  salta(v) { document.getElementById(v)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return 'nada'; },
   pbs() { playbooks = 'Cargando…'; cargarPlaybooks(); return 'nada'; },
   restaurar(v) { const n = v === 'original' ? ORIGINAL : versiones.find((x) => x.id === v)?.est; if (!n || !puede()) return; const vieja = est; est = M.clon(n); archivar(vieja, est); salvarE(0); tz.estado = 'nada'; ej = null; scrollTo(0, 0); },
   async copiar(v, b) { try { await navigator.clipboard.writeText(texto()); b.textContent = 'Copiada'; } catch { b.textContent = 'No se pudo copiar'; } return 'nada'; },
@@ -333,7 +368,6 @@ const A = {
 };
 document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return; const [a, x] = b.dataset.a.split(':');
-  if (a === 'ejemplo') { ejemplo[x] = b.dataset.v === '1'; pintar(); return; }
   const r = A[a](b.dataset.v, b); if (r === 'nada' || r instanceof Promise) return; if (vista() === 'sesion') salvarT(); pintar();
 });
 let fotoDe = null;

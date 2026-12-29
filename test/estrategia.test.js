@@ -69,6 +69,18 @@ test('La respuesta del entrenador sale de la estrategia vigente', () => {
   }
   const e = est(); e.setups[0].min = 6; assert.equal(M.respuesta(e, M.escenario('A15', 3, false)).accion, 'fuera');
 });
+test('Los ejemplos de la estrategia muestran lo que dicen', () => {
+  for (const k of M.EJEMPLOS) for (let s = 1; s <= 12; s++) for (const esp of [false, true]) {
+    const g = M.ejemplo(k, s, esp), z = esp ? -1 : 1, n = g.v.length - 1, x = g.v[n], t = g.v[n - 1], i = g.ind, ext = (c) => (esp ? c.h : c.l);
+    assert.ok(g.v.every((c) => c.h >= Math.max(c.o, c.c) && c.l <= Math.min(c.o, c.c)));
+    if (k !== 'ema14no') assert.ok(z * (x.c - x.o) > 0, k);
+    const toca = { ema9: i.ema9, ema21: i.ema21, vwapR: i.vwap }[k];
+    if (toca) assert.ok(z * (ext(t) - toca[n - 1]) <= 0 && z * (t.c - toca[n - 1]) > 0, k);
+    if (k === 'retest') { const b = esp ? g.L : g.H; assert.ok(z * (ext(t) - b) <= 1 && z * (t.c - b) > 0); }
+    if (k === 'delta') assert.ok(z * t.d < 0 && z * (t.c - t.o) > 0);
+    if (k === 'ema14no') assert.ok(z * (x.c - i.ema14[n]) < 0);
+  }
+});
 test('La continuación no tiene ventaja', () => {
   const g = M.escenario('A15', 5, false); let tp = 0, n = 3000;
   for (let i = 0; i < n; i++) tp += M.continuar(g, 'largo', ORIGINAL.riesgo, i * 31 + 7).res === 'tp';
