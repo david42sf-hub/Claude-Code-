@@ -91,3 +91,22 @@ App aparte, publicada como página de Claude: chat con un asesor de inversión y
 - `app.js`, `index.html`, `estilos.css`: interfaz.
 
 Se publica subiendo los cinco archivos tal cual, con los permisos `db`, `user`, `sample` (con `webSearch: true`) y `ui`. La ficha se guarda en `data/users/<id>/`, el espacio privado de cada persona. Los datos de mercado son los últimos que encuentra la búsqueda web, no cotizaciones al segundo.
+
+## Market ticker (`ticker/`)
+
+Página aparte con las cotizaciones de más de 600 activos: acciones, ETF, futuros, cripto, divisas, índices y bonos. Un muro LED curvo las hace girar (`muro.js`, canvas sin librerías) y debajo hay medias por sector, mapa de calor, lista ordenable y ficha con velas. Las listas personales se guardan en el espacio privado de cada persona (`data/users/<id>/ticker`).
+
+De dónde sale cada precio:
+
+| Activos | Fuente | Frecuencia |
+|---|---|---|
+| Acciones, ETF, petróleo, gas, metales y cripto | Conector Crypto.com (`get_tickers`, `get_candlestick`, `get_ticker`) | Cada 30 segundos |
+| Divisas | BCE, vía Frankfurter | Diaria, incluida en `foto.json` |
+| Índices y tipos de EE. UU. | FRED | Último cierre, incluido en `foto.json` |
+| Futuros de índices, granos, ganado y bonos, índices europeos y símbolos añadidos a mano | Búsqueda web de Claude, cuando se pide | Última publicada, con fecha y fuente |
+
+Las acciones, los ETF y las materias primas de Crypto.com son contratos perpetuos: siguen al activo las 24 horas, pero no son el precio oficial de su bolsa.
+
+- `datos.js`: catálogo, lectura de precios y cálculos, sin DOM. Pruebas en `test/ticker.test.js`.
+- `node scripts/foto-ticker.mjs` renueva `foto.json`, los precios con los que se abre antes de conectar la fuente en vivo. Usa fuentes públicas sin clave y necesita `curl`.
+- Al ponerla en Claude se declaran `db`, `user`, `sample` (con búsqueda web), `mcp` (Crypto.com, solo lectura) y `ui`.

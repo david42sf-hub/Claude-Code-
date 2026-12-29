@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market ticker</title>
+<meta name="claude:search" content="Ticker de mercado en español con acciones, ETF, futuros, criptos, divisas, índices y bonos. Un muro LED curvo hace girar las cotizaciones; debajo hay mapa de calor, medias por sector, lista ordenable y ficha con velas. La persona elige clase y sector o crea sus propias listas. Aspecto de terminal futurista oscura, azul petróleo y cian. También: cinta de cotizaciones, ticker tape, panel de bolsa.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Saira:wdth,wght@100..125,400..700&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 26 26" width="26" height="26" aria-hidden="true"><path d="M3 8q10 5 20 0M3 13q10 3 20 0M3 18q10 1 20 0"/></svg>Market ticker</h1>
+  <p id="fuente" role="status"><i></i><span id="fuente-texto">Cargando precios…</span></p>
+  <button id="conectar" hidden>Activar en vivo</button>
+  <claude-share></claude-share>
+</header>
+<nav id="canales" aria-label="Qué mostrar"></nav>
+<section id="escena" aria-label="Muro de cotizaciones">
+  <div class="pantalla"><canvas id="muro" tabindex="0" role="img" aria-label="Muro de cotizaciones en movimiento. Los mismos precios están en el tablero de abajo."></canvas>
+  <div id="vacio" hidden></div></div>
+  <div class="mandos">
+    <button id="pausa" aria-pressed="false">Pausar</button>
+    <label for="velocidad">Velocidad <input type="range" id="velocidad" min="1" max="10" step="1"></label>
+    <label for="filas">Filas <input type="range" id="filas" min="1" max="6" step="1"></label>
+    <label class="check" for="rango"><input type="checkbox" id="rango">Rango del día</label>
+    <button id="cine">Pantalla completa</button>
+  </div>
+</section>
+<p id="aviso" role="alert" hidden></p>
+<main>
+  <aside id="lateral"></aside>
+  <section id="tablero">
+    <div class="cabeza"><h2 id="titular"></h2><div class="acciones" id="acciones"></div></div>
+    <div class="barra">
+      <label class="oculto" for="buscar">Buscar un activo</label><input id="buscar" type="search" placeholder="Buscar: Nvidia, oro, BTC…" autocomplete="off">
+      <div class="modos" role="group" aria-label="Vista"><button id="ver-mapa" aria-pressed="true">Mapa</button><button id="ver-lista" aria-pressed="false">Lista</button></div>
+    </div>
+    <div id="contenido"></div>
+  </section>
+</main>
+<footer>
+  <p>Los precios de acciones, ETF y materias primas son de contratos perpetuos de Crypto.com, que siguen a cada activo las 24 horas. Pueden separarse del precio oficial de la bolsa, sobre todo en valores con poco volumen.</p>
+  <p>Divisas: referencia diaria del BCE. Índices y tipos: último cierre en FRED. Futuros sobre índices, granos y otros: búsqueda en la web cuando tú la pides. Información, no recomendación de inversión.</p>
+</footer>
+<dialog id="ficha" aria-labelledby="f-titulo"></dialog>
+<dialog id="editor" aria-labelledby="e-titulo"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
