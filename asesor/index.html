@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi asesor patrimonial</title>
+<meta name="claude:search" content="Asesor de inversión y patrimonio en español, con chat. La persona cuenta su situación, pregunta si algo es buena oportunidad y recibe opinión con datos buscados en la web y sus fuentes. Incluye ficha financiera, reparto por cestas, prioridades, simulación de jubilación, estrategia escrita e informe de mercado. Aspecto sobrio en blanco, negro, gris hormigón y amarillo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <h1>Mi asesor patrimonial</h1>
+  <nav aria-label="Secciones">
+    <a href="#consultar">Consultar</a><a href="#situacion">Mi situación</a><a href="#plan">Mi plan</a><a href="#mercado">Mercado</a>
+  </nav>
+  <claude-share></claude-share>
+</header>
+<p id="aviso" class="aviso" role="status" hidden></p>
+
+<main>
+<section id="v-consultar" class="vista consulta">
+  <div class="chat">
+    <div class="fila cabeza">
+      <h2 id="c-titulo">¿Qué quieres decidir?</h2>
+      <div class="fila"><label class="oculto" for="c-historial">Consultas anteriores</label><select id="c-historial" hidden></select><button id="c-nueva" type="button" hidden>Nueva consulta</button></div>
+    </div>
+    <div id="c-inicio">
+      <p class="intro">Cuéntame tu situación o pregúntame por una inversión. Busco los datos del momento, los cruzo con tu ficha y te doy mi opinión.</p>
+      <ul id="c-ideas" class="sugerencias"></ul>
+    </div>
+    <div id="c-turnos" aria-live="off"></div>
+    <form id="c-form" class="redactor">
+      <label class="oculto" for="c-texto">Tu consulta</label>
+      <textarea id="c-texto" rows="2" placeholder="¿Es buen momento para comprar bonos? ¿Cómo reparto 10.000?"></textarea>
+      <div class="fila"><label class="check"><input type="checkbox" id="c-fondo"> Análisis a fondo (más lento)</label><button id="c-parar" type="button" hidden>Detener</button><button id="c-enviar" class="pri">Consultar</button></div>
+    </form>
+  </div>
+  <aside id="c-lado" aria-label="Tu resumen"></aside>
+</section>
+
+<section id="v-situacion" class="vista" hidden>
+  <h2>Mi situación</h2>
+  <div class="relato">
+    <label for="s-relato">Cuéntalo con tus palabras y relleno la ficha por ti</label>
+    <textarea id="s-relato" rows="4" placeholder="Tengo 34 años, vivo en… Gano unos 3.000 al mes y gasto 2.000. Tengo 8.000 en el banco, 5.000 en un fondo indexado y debo 1.200 de la tarjeta al 21 %. Me gustaría jubilarme a los 60."></textarea>
+    <div class="fila"><button id="s-extraer" class="pri" type="button">Rellenar mi ficha</button><span id="s-estado" role="status"></span></div>
+    <div id="s-propuesta"></div>
+  </div>
+  <form id="s-form" onsubmit="return false">
+    <fieldset id="s-campos" disabled>
+      <div class="bloque"><h3>Tú</h3><div class="campos">
+        <label>Edad<input id="f-edad" type="number" inputmode="numeric" min="16" max="100"></label>
+        <label>País donde pagas impuestos<input id="f-pais" type="text" autocomplete="country-name"></label>
+        <label>Moneda<select id="f-moneda"></select></label>
+        <label>Personas a tu cargo<input id="f-dependientes" type="number" inputmode="numeric" min="0" max="20"></label>
+      </div></div>
+      <div class="bloque"><h3>Cada mes</h3><div class="campos">
+        <label>Ingresos netos<input id="f-ingresos" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Gastos, con cuotas de deuda<input id="f-gastos" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Lo que inviertes<input id="f-aporte" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label class="check"><input id="f-ingresosVariables" type="checkbox"> Mis ingresos cambian de un mes a otro</label>
+      </div></div>
+      <div class="bloque"><h3>Lo que tienes</h3><div><div id="l-activos" class="lineas"></div><button type="button" id="mas-activo">Añadir ahorro o inversión</button></div></div>
+      <div class="bloque"><h3>Lo que debes</h3><div><div id="l-deudas" class="lineas"></div><button type="button" id="mas-deuda">Añadir deuda</button></div></div>
+      <div class="bloque"><h3>Jubilación</h3><div class="campos">
+        <label>Edad a la que quieres dejar de trabajar<input id="f-edadJubilacion" type="number" inputmode="numeric" min="30" max="100"></label>
+        <label>Gasto mensual que querrías, en dinero de hoy<input id="f-gastoJubilacion" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Pensión u otras rentas al mes<input id="f-otrasRentas" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>Retirada anual del capital, %<input id="f-tasaRetiro" type="number" inputmode="decimal" min="2" max="8" step="0.1"></label>
+      </div></div>
+      <div class="bloque"><h3>Tú y el riesgo</h3><div class="campos">
+        <label>Tolerancia al riesgo<select id="f-riesgo"><option value="1">1. Muy prudente</option><option value="2">2. Prudente</option><option value="3">3. Equilibrada</option><option value="4">4. Decidida</option><option value="5">5. Muy decidida</option></select></label>
+        <label>Si tu cartera cae un 30 %…<select id="f-caida"><option value="vendo">Vendería para no perder más</option><option value="aguanto">Aguantaría sin tocar nada</option><option value="compro">Compraría más</option></select></label>
+      </div></div>
+      <div class="bloque"><h3>Objetivos</h3><div><label class="oculto" for="f-objetivos">Objetivos</label><textarea id="f-objetivos" rows="3" placeholder="Comprar casa en 5 años, estudios de mi hija, vivir de rentas…"></textarea></div></div>
+    </fieldset>
+  </form>
+  <p id="s-guardado" class="nota" role="status"></p>
+</section>
+
+<section id="v-plan" class="vista" hidden>
+  <h2 id="p-hallazgo">Mi plan</h2>
+  <div id="p-cestas" class="plano"></div>
+  <div id="p-avisos"></div>
+  <h3>En qué orden</h3>
+  <ol id="p-pasos" class="pasos"></ol>
+  <h3>Jubilación</h3>
+  <div id="p-jub"></div>
+  <div class="fila cabeza"><h3>Mi estrategia por escrito</h3><div class="fila"><button id="e-copiar" type="button" hidden>Copiar</button><button id="e-parar" type="button" hidden>Detener</button><button id="e-crear" class="pri" type="button">Preparar mi estrategia</button></div></div>
+  <p id="e-estado" class="nota" role="status">Escribo un plan completo con tus números, tipos de interés actuales y reglas fiscales de tu país. Tarda unos minutos.</p>
+  <div id="e-texto" class="md"></div>
+  <details><summary>Supuestos de los cálculos</summary><div id="p-supuestos"></div></details>
+</section>
+
+<section id="v-mercado" class="vista" hidden>
+  <div class="fila cabeza"><h2 id="m-titular">Mercado hoy</h2><div class="fila"><button id="m-parar" type="button" hidden>Detener</button><button id="m-pedir" class="pri" type="button">Actualizar datos</button></div></div>
+  <p id="m-estado" class="nota" role="status"></p>
+  <div id="m-datos"></div>
+  <div class="fila cabeza"><h3>Oportunidades que merecen estudio</h3></div>
+  <form id="i-form" class="fila"><label for="i-foco" class="oculto">Dónde buscar</label><select id="i-foco"><option value="">En todas las clases de activo</option><option>renta fija y monetarios</option><option>bolsa global y por regiones</option><option>dividendos y rentas periódicas</option><option>inmobiliario y REIT</option><option>oro y materias primas</option><option>criptoactivos, con criterio muy prudente</option></select><button id="i-parar" type="button" hidden>Detener</button><button id="i-pedir" class="pri">Buscar oportunidades</button></form>
+  <p id="i-estado" class="nota" role="status">Son ideas generales, sin mirar tu ficha. Pulsa «¿Encaja conmigo?» para que las valore en tu caso.</p>
+  <div id="i-lista"></div>
+</section>
+</main>
+
+<footer><p>Opinión educativa generada por IA, que puede equivocarse. No es un asesor financiero registrado ni sustituye a uno: contrasta las cifras en su fuente antes de mover dinero y consulta a un profesional para decisiones grandes o fiscales.</p><p>Tu ficha se guarda en tu espacio privado de esta página. Se envía a Claude para aconsejarte, pero las búsquedas web se hacen sin ella.</p></footer>
+<div id="tip" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -81,3 +81,13 @@ En la versión de una página, **Ajustes → Ver con datos de ejemplo** (o el bo
 ## Borrar los datos
 
 Ajustes → **Borrar todos los datos** elimina operaciones, notas, capturas y playbooks, y deja solo NQ y MNQ como instrumentos. Conserva la zona horaria, las reglas y las comisiones de NQ y MNQ.
+
+## Mi asesor patrimonial (`asesor/`)
+
+App aparte, publicada como página de Claude: chat con un asesor de inversión y diversificación, ficha financiera, plan con prioridades y reparto por cestas, simulación de jubilación, estrategia por escrito e informe de mercado con oportunidades.
+
+- `calculo.js`: todos los números (patrimonio, colchón, concentración, reparto de referencia, simulación). Sin DOM ni red.
+- `agente.js`: instrucciones del asesor y sus herramientas. Las búsquedas web van en llamadas separadas que nunca reciben la ficha, y se rechaza cualquier consulta que contenga un importe personal de 1.000 o más.
+- `app.js`, `index.html`, `estilos.css`: interfaz.
+
+Se publica subiendo los cinco archivos tal cual, con los permisos `db`, `user`, `sample` (con `webSearch: true`) y `ui`. La ficha se guarda en `data/users/<id>/`, el espacio privado de cada persona. Los datos de mercado son los últimos que encuentra la búsqueda web, no cotizaciones al segundo.
