@@ -3,7 +3,7 @@ import type { DayKey } from './dates'
 /**
  * Una frase para cada día del año, del 1 de enero al 31 de diciembre (con el 29 de febrero).
  * En cada mes hay más frases de su tema. La Biblia es la Reina-Valera de 1909, con la ortografía de hoy.
- * El resto está cotejado con su fuente; lo que no se escribió en español va en traducción propia.
+ * El resto, salvo tres refranes, está cotejado con su fuente; lo que no se escribió en español va en traducción propia.
  * La frase acompaña al día: no forma parte de lo escrito ni sale en las descargas.
  */
 const QUOTES: readonly (readonly [text: string, source: string])[] = [
