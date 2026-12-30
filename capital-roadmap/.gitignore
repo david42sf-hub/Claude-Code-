@@ -1,3 +1,5 @@
 node_modules/
 dist/
 dist-page/
+# The root .gitignore skips every data/ folder; this one is source code.
+!src/data/
