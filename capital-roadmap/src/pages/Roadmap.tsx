@@ -1,0 +1,166 @@
+import { Check, Flag } from 'lucide-react'
+import { Badge, Card, PageHeader, Row, Stat } from '../components/ui'
+import { formatDate } from '../domain/dates'
+import { capitalProgress, type Milestone } from '../domain/ledger'
+import { targetsFor } from '../domain/levels'
+import { percentOf, clamp } from '../domain/money'
+import { percent, plural, usd } from '../lib/format'
+import { useAccount } from '../state/account'
+
+type Status = 'completed' | 'active' | 'upcoming'
+
+const nodeStyle: Record<Status, string> = {
+  completed: 'border-up-mark bg-up-mark text-page',
+  active: 'border-up-mark bg-page text-up ring-4 ring-up-mark/20',
+  upcoming: 'border-line-strong bg-page text-faint',
+}
+
+export function Roadmap() {
+  const { ledger, session } = useAccount()
+  const { settings, balance } = ledger
+  const progress = capitalProgress(ledger)
+  const { milestones, next, current } = progress
+  const { level: activeLevel, nextLevel } = session
+  const goalReached = milestones.at(-1)!.reached
+
+  const statusOf = ({ level, reached }: Milestone): Status => {
+    if (!level) return reached ? 'completed' : 'upcoming'
+    if (level.id === activeLevel.id) return 'active'
+    if (level.id === nextLevel?.id) return 'upcoming'
+    return reached ? 'completed' : 'upcoming'
+  }
+  /** How much of the stretch after this milestone is covered. */
+  const filled = (index: number) => {
+    const from = milestones[index]!.amount
+    const to = milestones[index + 1]!.amount
+    return milestones[index + 1]!.reached ? 100 : clamp(percentOf(balance - from, to - from), 0, 100)
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Capital Roadmap"
+        description={`Four trading levels between ${usd(settings.levels[0]!.threshold)} and ${usd(settings.finalGoal)}. Each capital threshold unlocks the next level.`}
+      />
+
+      <Card>
+        <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+          <Stat size="lg" label="Account balance" value={usd(balance)} />
+          <Stat
+            size="lg"
+            label={next ? `To ${usd(next.amount)}` : 'Next milestone'}
+            value={next ? usd(progress.toNext) : 'None left'}
+            hint={next ? `${percent(progress.segmentPct)} of this stretch` : undefined}
+          />
+          <Stat
+            size="lg"
+            label="Current milestone"
+            value={current ? usd(current.amount) : '—'}
+            hint={progress.belowCurrent > 0 ? `Balance is ${usd(progress.belowCurrent)} below it` : undefined}
+          />
+          <Stat
+            size="lg"
+            label={`Progress to ${usd(settings.finalGoal)}`}
+            value={percent(progress.overallPct)}
+            tone="up"
+            hint={`From ${usd(ledger.startingBalance)}`}
+          />
+        </dl>
+      </Card>
+
+      <ol className="mt-2 xl:grid xl:grid-cols-5">
+        {milestones.map((milestone, index) => {
+          const status = statusOf(milestone)
+          const { level, amount, reachedOn, reached } = milestone
+          const targets = level && targetsFor(level, settings)
+          const isLast = index === milestones.length - 1
+          return (
+            <li
+              key={amount}
+              aria-current={status === 'active' ? 'step' : undefined}
+              className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 xl:block"
+            >
+              <div className="relative flex justify-center xl:mb-4 xl:justify-start">
+                {!isLast && (
+                  <>
+                    <span className="absolute top-10 bottom-0 w-1 bg-line xl:hidden">
+                      <span className="block w-full bg-up-mark" style={{ height: `${filled(index)}%` }} />
+                    </span>
+                    <span className="absolute top-[18px] right-0 left-10 hidden h-1 bg-line xl:block">
+                      <span className="block h-full bg-up-mark" style={{ width: `${filled(index)}%` }} />
+                    </span>
+                  </>
+                )}
+                <span
+                  className={`relative flex size-10 shrink-0 items-center justify-center rounded-full border-2 font-semibold ${nodeStyle[status]}`}
+                >
+                  {status === 'completed' ? (
+                    <Check size={18} strokeWidth={3} aria-hidden />
+                  ) : level ? (
+                    level.id
+                  ) : (
+                    <Flag size={17} aria-hidden />
+                  )}
+                </span>
+              </div>
+
+              <div className={`pb-8 xl:pb-0 ${isLast ? '' : 'xl:pr-4'}`}>
+                <div
+                  className={`rounded-card border p-4 ${status === 'active' ? 'border-up-mark/70 bg-surface' : status === 'completed' ? 'bg-surface' : 'border-line'}`}
+                >
+                  <div className="flex min-h-7 items-center justify-between gap-2">
+                    <h2 className="text-sm font-medium text-muted">
+                      {level ? `Level ${level.id}` : 'Final destination'}
+                    </h2>
+                    {status === 'active' ? (
+                      <Badge tone="up">Active</Badge>
+                    ) : (
+                      <span className={`text-[13px] text-faint ${level ? '' : 'xl:hidden'}`}>
+                        {status === 'completed'
+                          ? 'Completed'
+                          : level && level.id === nextLevel?.id
+                            ? 'Next session'
+                            : 'Upcoming'}
+                      </span>
+                    )}
+                  </div>
+                  <p className={`mt-1 text-2xl font-semibold tracking-tight ${reached ? '' : 'text-muted'}`}>
+                    {usd(amount)}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-faint">
+                    {reachedOn
+                      ? `Reached ${formatDate(reachedOn, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                      : reached
+                        ? 'Starting capital'
+                        : `${usd(amount - balance)} away`}
+                  </p>
+                  {level && targets ? (
+                    <dl className="mt-3 border-t pt-1 [&>div]:py-2">
+                      <Row label="Trades a day" value={level.tradesPerDay} />
+                      <Row label="Size" value={plural(level.minis, 'mini')} />
+                      <Row label="Gross profit" value={usd(targets.grossProfit)} />
+                      <Row label="Withdraw" value={usd(targets.withdrawal)} />
+                      <Row label="Reinvest" value={usd(targets.reinvestment)} />
+                      <Row label="Max loss" value={usd(-targets.maxLoss)} />
+                    </dl>
+                  ) : (
+                    <p className="mt-3 border-t pt-3 text-sm text-muted">
+                      {goalReached
+                        ? `Goal reached. Level ${settings.levels.at(-1)!.id} stays active unless you change it in Settings.`
+                        : `From here on, Level ${settings.levels.at(-1)!.id} stays active.`}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="text-sm text-faint">
+        Amounts per level are daily targets. A level activates on the trading day after the balance
+        crosses its threshold, and losing days never lower it.
+        {session.isManual && ' The active level is currently set by hand in Settings.'}
+      </p>
+    </>
+  )
+}

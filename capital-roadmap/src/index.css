@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist/index.css';
+
+@theme {
+  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-page: #0a0b0b;
+  --color-rail: #0d0f0f;
+  --color-surface: #121414;
+  --color-raised: #1a1d1d;
+  --color-line: #242828;
+  --color-line-strong: #363b3b;
+
+  --color-ink: #f3f5f4;
+  --color-muted: #a5acaa;
+  --color-faint: #868e8b;
+
+  /* Text steps are lighter than the marks so both stay legible on charcoal. */
+  --color-up: #3ccb86;
+  --color-up-mark: #1fae66;
+  --color-down: #f47275;
+  --color-down-mark: #dc4b4e;
+  --color-warn: #eab04a;
+  --color-out: #7fb0f2;
+  --color-out-mark: #4d8fe8;
+  --color-plan: #8b9390;
+
+  --radius-card: 10px;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+  html {
+    color-scheme: dark;
+    background: var(--color-page);
+  }
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-up);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.7);
+  }
+}
+
+@layer components {
+  .control {
+    @apply h-11 w-full rounded-md border border-line-strong bg-page px-3 text-base text-ink placeholder:text-faint sm:h-10 sm:text-[15px];
+  }
+  .control[aria-invalid='true'] {
+    border-color: var(--color-down-mark);
+  }
+  select.control {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a5acaa' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+}
+
+.recharts-surface:focus-visible,
+.recharts-wrapper *:focus {
+  outline: none;
+}
+.recharts-wrapper:focus-within {
+  outline: 1px solid var(--color-line-strong);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

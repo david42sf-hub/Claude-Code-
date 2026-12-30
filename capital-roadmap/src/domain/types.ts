@@ -1,0 +1,67 @@
+/** Calendar date as YYYY-MM-DD, in the trader's local calendar. Never a timestamp. */
+export type ISODate = string
+
+export interface LevelConfig {
+  id: number
+  /** Account balance that unlocks the level. */
+  threshold: number
+  tradesPerDay: number
+  minis: number
+}
+
+export interface Settings {
+  startingBalance: number
+  profitPerTradePerMini: number
+  /** 0–100. The rest of the profit is reinvested. */
+  withdrawalPct: number
+  /** Maximum daily loss = daily reinvestment target × this. */
+  lossMultiplier: number
+  tradingDaysPerWeek: number
+  tradingDaysPerMonth: number
+  tradingDaysPerYear: number
+  levels: LevelConfig[]
+  /** Final milestone. Has no level of its own: the last level stays in force. */
+  finalGoal: number
+}
+
+/**
+ * What the trader records. Reinvestment, closing balance and level are always
+ * derived from these fields, so they can never disagree or be counted twice.
+ */
+export interface DailyRecord {
+  id: string
+  date: ISODate
+  /** Realized result of the day before withdrawals; negative on losing days. */
+  grossPnl: number
+  withdrawal: number
+  note: string
+}
+
+/** Deposit or correction. Moves the balance but is never profit, loss or withdrawal. */
+export interface BalanceAdjustment {
+  id: string
+  date: ISODate
+  amount: number
+  note: string
+}
+
+/** Manual level choice from a date onward; `null` returns to automatic. */
+export interface LevelOverride {
+  from: ISODate
+  levelId: number | null
+}
+
+export interface Workspace {
+  settings: Settings
+  records: DailyRecord[]
+  adjustments: BalanceAdjustment[]
+  levelOverrides: LevelOverride[]
+}
+
+export interface DayTargets {
+  grossProfit: number
+  withdrawal: number
+  reinvestment: number
+  /** Positive magnitude of the risk ceiling. */
+  maxLoss: number
+}

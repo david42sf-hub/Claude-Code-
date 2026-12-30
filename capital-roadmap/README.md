@@ -1,0 +1,53 @@
+# Trading Capital Roadmap
+
+Dashboard for growing a trading account from $20,000 to $80,000 through four capital levels. It tracks the balance, daily, weekly and monthly targets, withdrawals, reinvestment and the daily loss limit. It is independent from the trading diary at the root of this repository.
+
+React, TypeScript, Tailwind CSS, Recharts and Lucide. No server.
+
+## Run it
+
+Requires Node.js 22.13 or newer.
+
+```bash
+npm install
+npm run dev        # development server
+npm run build      # production files in dist/
+npm test           # formulas, levels, aggregation, CSV, backup, storage
+```
+
+`npm run build:page` writes the whole app to one file, `dist-page/index.html`, for hosting it as a single page.
+
+## How the numbers work
+
+- **Closing balance** = opening balance + gross P&L − withdrawal. Reinvestment is the profit left in the account, so it is already inside the balance and never added again.
+- **Gross P&L** means before withdrawals. *Net profit* is winning days minus losing days. *Total reinvested* counts winning days only, so net growth = reinvested − losses (minus any withdrawal larger than that day's profit).
+- **Total wealth** = current balance + accumulated withdrawals.
+- **Losing days** have no withdrawal and no reinvestment.
+- **Levels** depend on the highest balance reached before the session. Crossing a threshold takes effect on the next trading day. Losses never lower the level; a manual choice in Settings applies from its date onward.
+- **Targets**: gross profit = trades × minis × profit per trade. Withdrawal and reinvestment split it by percentage. Maximum daily loss = reinvestment target × multiplier.
+- **Weeks and months** add up each recorded day at its own level. Planned days without a result use the level in force at the end of the period. If more days are recorded than planned, all of them count.
+- **Daily risk** = the day's realized net loss ÷ limit. A profit uses no capacity and does not raise the limit. Warning at 75%, critical at 90%, breached at 100%.
+- **Maximum drawdown** is measured on accumulated P&L, so withdrawals and deposits don't count as drawdown.
+- **Balance adjustments** (setting the current balance by hand) move the balance but are never profit, loss or withdrawal.
+- **Changing settings** recalculates targets, levels and limits for all recorded days. Recorded results and withdrawals stay as entered.
+- **Projections** are theoretical. Losing days are spread evenly instead of drawn at random, so the same inputs always give the same result.
+
+## Data
+
+Records are saved in the browser's LocalStorage. They stay in that browser: use **Settings → Download backup** regularly. Demo data lives in a separate slot and never mixes with real records.
+
+CSV import needs the columns `date` (YYYY-MM-DD) and `gross_pnl`; `withdrawal` and `note` are optional. Balances and levels in the file are ignored and recalculated.
+
+## Structure
+
+| Folder | Contents |
+|---|---|
+| `src/domain` | All formulas, as pure functions without React |
+| `src/data` | Storage, CSV and backup |
+| `src/state` | Account state and navigation |
+| `src/components`, `src/pages` | Interface |
+| `tests` | Vitest specs |
+
+### Moving to Supabase
+
+The app only reaches storage through the `AccountRepository` interface in `src/data/repository.ts`. Write a `createSupabaseRepository(client)` that implements it and return it from `createRepository()` in `src/data/index.ts`; nothing else changes. `load` must reject when the data cannot be read (never return `empty`), so a connection failure can't lead to overwriting real records. `src/data/claudeRepository.ts`, used when the app is hosted on claude.ai, is a working example of a remote implementation.
