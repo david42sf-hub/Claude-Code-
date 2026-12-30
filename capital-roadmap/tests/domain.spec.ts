@@ -8,7 +8,14 @@ import { buildLedger, capitalProgress, currentSession } from '../src/domain/ledg
 import { targetsFor } from '../src/domain/levels'
 import { parseMoney } from '../src/domain/money'
 import { buildPeriod, listPeriods } from '../src/domain/periods'
-import { paceFromHistory, simulate, tradingDaysLeft } from '../src/domain/projection'
+import {
+  dateOfTradingDay,
+  forecastGoals,
+  paceFromHistory,
+  simulate,
+  tradingDaysLeft,
+  tradingFrequency,
+} from '../src/domain/projection'
 import { riskStatus } from '../src/domain/risk'
 import { parseWorkspace, validateSettings } from '../src/domain/validation'
 import { record, weekdays, withRecords } from './helpers'
@@ -294,6 +301,61 @@ describe('projection', () => {
       withdrawalPct: 50,
       scenario: { winRate: 80, winPct: 50, lossPct: 50 },
     })
+  })
+})
+
+describe('goal dates', () => {
+  const forecast = (records: ReturnType<typeof record>[], today: string) => {
+    const ledger = buildLedger(withRecords(...records))
+    return forecastGoals(ledger, currentSession(ledger, today), today)
+  }
+
+  it('gives only the plan date before any result', () => {
+    const { pace, goals } = forecast([], '2026-03-02')
+    expect(pace).toBeNull()
+    expect(goals.map((goal) => goal.amount)).toEqual([30_000, 40_000, 50_000, 80_000])
+    expect(goals.every((goal) => goal.atPace === null)).toBe(true)
+    // 55 trading days at 242 a year = 83 calendar days, today included
+    expect(goals.at(-1)!.atPlan).toBe('2026-05-25') // the 23rd is a Saturday
+  })
+  it('matches the plan when results match the targets', () => {
+    const { goals } = forecast([record('2026-03-02', 1200, 600)], '2026-03-02')
+    for (const goal of goals) expect(goal.atPace).toBe(goal.atPlan)
+  })
+  it('comes later with weaker results, in milestone order', () => {
+    const dates = weekdays('2026-03-02', 5)
+    const { goals } = forecast(
+      dates.map((d, i) => (i === 2 ? record(d, -300) : record(d, 900, 450))),
+      dates.at(-1)!,
+    )
+    const paced = goals.map((goal) => goal.atPace!)
+    expect(paced).toEqual([...paced].sort())
+    expect(paced.at(-1)! > goals.at(-1)!.atPlan!).toBe(true)
+  })
+  it('gives no date when the account does not grow', () => {
+    const { pace, goals } = forecast(
+      [record('2026-03-02', 600, 300), record('2026-03-03', -600)],
+      '2026-03-03',
+    )
+    expect(pace).not.toBeNull()
+    expect(goals.every((goal) => goal.atPace === null)).toBe(true)
+  })
+  it('drops milestones already reached', () => {
+    expect(forecast([record('2026-03-02', 70_000)], '2026-03-02').goals).toEqual([])
+    expect(forecast([record('2026-03-02', 11_000)], '2026-03-02').goals[0]!.amount).toBe(40_000)
+  })
+  it('uses the real trading frequency only once there is enough history', () => {
+    const at = (today: string) =>
+      tradingFrequency(buildLedger(withRecords(record('2026-03-02', 600), record('2026-03-03', 600))), today)
+    expect(at('2026-03-20')).toBeCloseTo(242 / 365)
+    expect(at('2026-04-10')).toBeCloseTo(2 / 40)
+  })
+  it('counts today while it has no result and skips weekends', () => {
+    expect(dateOfTradingDay(1, 1, '2026-03-02', false, 5)).toBe('2026-03-02')
+    expect(dateOfTradingDay(1, 1, '2026-03-02', true, 5)).toBe('2026-03-03')
+    expect(dateOfTradingDay(1, 1, '2026-03-06', true, 5)).toBe('2026-03-09')
+    expect(dateOfTradingDay(2, 1, '2026-03-06', true, 5)).toBe('2026-03-09')
+    expect(dateOfTradingDay(1, 1, '2026-03-06', true, 7)).toBe('2026-03-07')
   })
 })
 

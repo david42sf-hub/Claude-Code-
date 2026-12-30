@@ -1,9 +1,10 @@
 import { Check, Flag } from 'lucide-react'
 import { Badge, Card, PageHeader, Row, Stat } from '../components/ui'
-import { formatDate } from '../domain/dates'
+import { mediumDate } from '../domain/dates'
 import { capitalProgress, type Milestone } from '../domain/ledger'
 import { targetsFor } from '../domain/levels'
 import { percentOf, clamp } from '../domain/money'
+import { forecastGoals } from '../domain/projection'
 import { percent, plural, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
@@ -16,11 +17,14 @@ const nodeStyle: Record<Status, string> = {
 }
 
 export function Roadmap() {
-  const { ledger, session } = useAccount()
+  const { ledger, session, today } = useAccount()
   const { settings, balance } = ledger
   const progress = capitalProgress(ledger)
   const { milestones, next, current } = progress
   const { level: activeLevel, nextLevel } = session
+  const forecast = new Map(
+    forecastGoals(ledger, session, today).goals.map((goal) => [goal.amount, goal.atPace]),
+  )
   const goalReached = milestones.at(-1)!.reached
 
   const statusOf = ({ level, reached }: Milestone): Status => {
@@ -129,11 +133,16 @@ export function Roadmap() {
                   </p>
                   <p className="mt-0.5 text-[13px] text-faint">
                     {reachedOn
-                      ? `Reached ${formatDate(reachedOn, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                      ? `Reached ${mediumDate(reachedOn)}`
                       : reached
                         ? 'Starting capital'
                         : `${usd(amount - balance)} away`}
                   </p>
+                  {forecast.get(amount) && (
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      Est. {mediumDate(forecast.get(amount)!)}
+                    </p>
+                  )}
                   {level && targets ? (
                     <dl className="mt-3 border-t pt-1 [&>div]:py-2">
                       <Row label="Trades a day" value={level.tradesPerDay} />
@@ -158,7 +167,8 @@ export function Roadmap() {
       </ol>
       <p className="text-sm text-faint">
         Amounts per level are daily targets. A level activates on the trading day after the balance
-        crosses its threshold, and losing days never lower it.
+        crosses its threshold, and losing days never lower it. Estimated dates assume your recorded results continue; they are
+        theoretical, not guaranteed.
         {session.isManual && ' The active level is currently set by hand in Settings.'}
       </p>
     </>

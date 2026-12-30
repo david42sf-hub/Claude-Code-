@@ -68,4 +68,6 @@ export function formatDate(date: ISODate, options: Intl.DateTimeFormatOptions): 
 export const shortDate = (date: ISODate) => formatDate(date, { month: 'short', day: 'numeric' })
 export const longDate = (date: ISODate) =>
   formatDate(date, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+export const mediumDate = (date: ISODate) =>
+  formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' })
 export const monthName = (date: ISODate) => formatDate(date, { month: 'long', year: 'numeric' })

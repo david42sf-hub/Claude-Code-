@@ -6,10 +6,17 @@ import { useRecordDialog } from '../components/RecordDialog'
 import { RiskPanel } from '../components/RiskPanel'
 import { TargetLine } from '../components/TargetCard'
 import { Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
-import { longDate, shortDate } from '../domain/dates'
+import { longDate, mediumDate, shortDate } from '../domain/dates'
 import { capitalProgress } from '../domain/ledger'
 import { buildPeriod } from '../domain/periods'
-import { MIN_DAYS_FOR_PACE, paceFromHistory, simulate, tradingDaysLeft } from '../domain/projection'
+import {
+  MIN_DAYS_FOR_PACE,
+  RELIABLE_PACE_DAYS,
+  forecastGoals,
+  paceFromHistory,
+  simulate,
+  tradingDaysLeft,
+} from '../domain/projection'
 import { percent, plural, signedUsd, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
 
@@ -74,6 +81,73 @@ function YearEndCard() {
       </dl>
       <p className="mt-4 text-sm text-faint">
         Calculated, not guaranteed. <a href="#projections" className="text-muted underline underline-offset-4 hover:text-ink">Change the assumptions</a>
+      </p>
+    </Card>
+  )
+}
+
+function GoalDateCard() {
+  const { ledger, session, today } = useAccount()
+  const { finalGoal } = ledger.settings
+  const { days, pace, goals } = forecastGoals(ledger, session, today)
+  const goal = goals.at(-1)
+  if (!goal) return null
+
+  return (
+    <Card
+      projection
+      title={`When you would reach ${usd(finalGoal)}`}
+      subtitle={
+        pace
+          ? `If your results so far continue (${plural(days, 'recorded day')})`
+          : 'Record your first result to get a date based on your own trading'
+      }
+      action={<ProjectionBadge />}
+    >
+      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+        <div>
+          <p className="text-4xl font-semibold tracking-tight sm:text-5xl">
+            {goal.atPace ? mediumDate(goal.atPace) : pace ? 'Not at this pace' : '—'}
+          </p>
+          {pace && (
+            <p className="mt-3 text-muted">
+              {percent(pace.scenario.winRate, 0)} winning days, averaging{' '}
+              {percent(pace.scenario.winPct, 0)} of the daily target, with{' '}
+              {percent(pace.withdrawalPct, 0)} of the profit withdrawn.
+            </p>
+          )}
+          {pace && !goal.atPace && (
+            <p className="mt-2 text-muted">
+              After losses and withdrawals, the account does not grow enough to get there.
+            </p>
+          )}
+          {goal.atPlan && (
+            <p className="mt-2 text-muted">
+              Meeting every daily target from here:{' '}
+              <span className="font-medium whitespace-nowrap text-ink">{mediumDate(goal.atPlan)}</span>
+            </p>
+          )}
+        </div>
+        {goals.length > 1 && (
+          <dl className="border-t pt-1 lg:border-t-0 lg:pt-0">
+            {goals.slice(0, -1).map(({ amount, atPace }) => (
+              <Row
+                key={amount}
+                label={`Reaches ${usd(amount)}`}
+                value={atPace ? mediumDate(atPace) : pace ? 'Not at this pace' : '—'}
+              />
+            ))}
+          </dl>
+        )}
+      </div>
+      <p className="mt-5 text-sm text-faint">
+        {pace && days < RELIABLE_PACE_DAYS && (
+          <span className="text-warn">
+            Early estimate: with {plural(days, 'day')} recorded, one result can move this date a lot.
+            It settles after about {RELIABLE_PACE_DAYS} days.{' '}
+          </span>
+        )}
+        The date updates with every result. Calculated, not guaranteed.
       </p>
     </Card>
   )
@@ -177,6 +251,8 @@ export function Overview() {
           </div>
         </Card>
       )}
+
+      <GoalDateCard />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-card border bg-surface p-5 sm:p-6 lg:grid-cols-4">
         <Stat

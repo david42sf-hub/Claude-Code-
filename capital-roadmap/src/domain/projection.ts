@@ -1,6 +1,6 @@
 import { computeMetrics } from './analytics'
-import { daysBetween, endOfYear, startOfYear } from './dates'
-import type { Ledger } from './ledger'
+import { addDays, daysBetween, endOfYear, startOfYear, weekday } from './dates'
+import type { Ledger, Session } from './ledger'
 import { levelForCapital, targetsFor } from './levels'
 import { cents, clamp } from './money'
 import type { ISODate, LevelConfig, Settings } from './types'
@@ -126,9 +126,10 @@ export const MIN_DAYS_FOR_PACE = 5
 /** Turns recorded results into scenario assumptions; null until there is enough history. */
 export function paceFromHistory(
   ledger: Ledger,
+  minDays = MIN_DAYS_FOR_PACE,
 ): { scenario: Scenario; withdrawalPct: number; days: number } | null {
   const { days, settings } = ledger
-  if (days.length < MIN_DAYS_FOR_PACE) return null
+  if (days.length < Math.max(1, minDays)) return null
   const metrics = computeMetrics(days)
   const average = (values: number[]) =>
     values.length ? values.reduce((total, value) => total + value, 0) / values.length : 0
@@ -145,5 +146,82 @@ export function paceFromHistory(
     withdrawalPct: metrics.grossProfit
       ? clamp((metrics.withdrawals / metrics.grossProfit) * 100, 0, 100)
       : settings.withdrawalPct,
+  }
+}
+
+/** Below this many recorded days a forecast date can still swing by months. */
+export const RELIABLE_PACE_DAYS = 20
+/** Shorter histories say little about how often the trader trades. */
+const MIN_SPAN_FOR_FREQUENCY = 28
+
+/** Trading days per calendar day: the configured year, or less if results show fewer sessions. */
+export function tradingFrequency(ledger: Ledger, today: ISODate): number {
+  const planned = clamp(ledger.settings.tradingDaysPerYear / 365, 1 / 365, 1)
+  const first = ledger.days[0]
+  if (!first) return planned
+  const span = daysBetween(first.date, today) + 1
+  return span < MIN_SPAN_FOR_FREQUENCY ? planned : Math.min(planned, ledger.days.length / span)
+}
+
+/** Calendar date of the nth trading day from now; today counts while it has no result. */
+export function dateOfTradingDay(
+  nth: number,
+  frequency: number,
+  today: ISODate,
+  todayRecorded: boolean,
+  daysPerWeek: number,
+): ISODate {
+  const date = addDays(today, Math.max(0, Math.ceil(nth / frequency) - (todayRecorded ? 0 : 1)))
+  const pastFriday = (weekday(date) + 1) % 7 // Saturday 0, Sunday 1
+  return daysPerWeek <= 5 && pastFriday < 2 ? addDays(date, 2 - pastFriday) : date
+}
+
+export interface GoalForecast {
+  /** Recorded days behind the pace; 0 when there are none yet. */
+  days: number
+  pace: { scenario: Scenario; withdrawalPct: number } | null
+  /** One entry per milestone not reached yet, the final goal last. */
+  goals: { amount: number; atPace: ISODate | null; atPlan: ISODate | null }[]
+}
+
+/** When each pending milestone would be reached if the recorded results simply continued. */
+export function forecastGoals(ledger: Ledger, session: Session, today: ISODate): GoalForecast {
+  const { settings, balance, peak, days } = ledger
+  const pace = paceFromHistory(ledger, 1)
+  const base = {
+    startBalance: balance,
+    peak,
+    pinnedLevel: session.isManual ? session.level : null,
+    days: 0,
+  }
+  const recorded = session.day !== null
+  const planned = clamp(settings.tradingDaysPerYear / 365, 1 / 365, 1)
+  const actual = tradingFrequency(ledger, today)
+  const plan = simulate({ ...base, settings })
+  const paced =
+    pace &&
+    simulate({
+      ...base,
+      settings: { ...settings, withdrawalPct: pace.withdrawalPct },
+      scenario: pace.scenario,
+    })
+  const dateOf = (day: number | null | undefined, frequency: number) =>
+    day == null
+      ? null
+      : dateOfTradingDay(day, frequency, today, recorded, settings.tradingDaysPerWeek)
+  return {
+    days: days.length,
+    pace,
+    goals: plan.milestones.flatMap(({ amount, day }, index) =>
+      peak >= amount
+        ? []
+        : [
+            {
+              amount,
+              atPace: dateOf(paced?.milestones[index]!.day, actual),
+              atPlan: dateOf(day, planned),
+            },
+          ],
+    ),
   }
 }
