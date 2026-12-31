@@ -6,6 +6,7 @@ import { emptyPropFirms } from './propFirms'
 import type {
   BalanceAdjustment,
   CompoundSettings,
+  ContractUnit,
   DailyRecord,
   ISODate,
   LevelConfig,
@@ -31,6 +32,8 @@ const isObject = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isAmount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_AMOUNT
+
+const UNITS: ContractUnit[] = ['mini', 'micro']
 
 export type SettingsErrors = Record<string, string>
 
@@ -83,6 +86,7 @@ export function validateSettings(settings: Settings): SettingsErrors {
     for (const field of ['tradesPerDay', 'minis'] as const)
       if (!Number.isInteger(level[field]) || level[field] < 1 || level[field] > 1000)
         errors[`levels.${index}.${field}`] = 'Enter a whole number, 1 or more.'
+    if (!UNITS.includes(level.unit)) errors[`levels.${index}.unit`] = 'Choose minis or micros.'
   })
   const last = settings.levels.at(-1)
   if (!isAmount(settings.finalGoal) || (last && settings.finalGoal <= last.threshold))
@@ -104,6 +108,8 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
       threshold: level.threshold as number,
       tradesPerDay: level.tradesPerDay as number,
       minis: level.minis as number,
+      // Data saved before micros existed is all in minis.
+      unit: (level.unit ?? 'mini') as ContractUnit,
     }
   })
   // Data saved before the compound table could be edited uses the original one.
@@ -174,6 +180,9 @@ export function propAccountProblem(account: PropAccount): string | null {
   if (!isAmount(account.result)) return 'The result is not a valid amount.'
   if (!isOptionalPositive(account.profitTarget)) return 'The profit target must be above zero.'
   if (!isOptionalPositive(account.maxLoss)) return 'The maximum loss must be above zero.'
+  if (account.contracts !== null && (!Number.isInteger(account.contracts) || !isOptionalPositive(account.contracts)))
+    return 'Contracts must be a whole number, 1 or more.'
+  if (!UNITS.includes(account.unit)) return 'Choose minis or micros.'
   return null
 }
 
@@ -226,6 +235,8 @@ function parsePropFirms(input: unknown, errors: string[]): PropFirms {
     result: fields.result as number,
     profitTarget: (fields.profitTarget ?? null) as number | null,
     maxLoss: (fields.maxLoss ?? null) as number | null,
+    contracts: (fields.contracts ?? null) as number | null,
+    unit: (fields.unit ?? 'mini') as ContractUnit,
     note: note(fields),
   }), propAccountProblem)
   const known = new Set<unknown>([null, ...accounts.map((account) => account.id)])

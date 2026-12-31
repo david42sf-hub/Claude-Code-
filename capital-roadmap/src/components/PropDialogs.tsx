@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { cents, parseMoney } from '../domain/money'
 import { KIND_LABEL, accountNames, propTotals } from '../domain/propFirms'
 import type {
+  ContractUnit,
   PropAccount,
   PropMetric,
   PropMoney,
@@ -18,6 +19,7 @@ import {
 } from '../domain/validation'
 import { plural, usd } from '../lib/format'
 import { useAccount } from '../state/account'
+import { UnitField } from './UnitField'
 import { Button, Dialog, Field, Notice } from './ui'
 
 export const STATUS_LABEL: Record<PropStatus, string> = {
@@ -171,6 +173,8 @@ export function AccountDialog({ account, onClose }: { account: PropAccount | nul
   const [result, setResult] = useState(account?.result ? plain(Math.abs(account.result)) : '')
   const [target, setTarget] = useState(plain(account?.profitTarget ?? null))
   const [maxLoss, setMaxLoss] = useState(plain(account?.maxLoss ?? null))
+  const [contracts, setContracts] = useState(plain(account?.contracts ?? null))
+  const [unit, setUnit] = useState<ContractUnit>(account?.unit ?? 'mini')
   const [note, setNote] = useState(account?.note ?? '')
   const [cost, setCost] = useState('')
   const [count, setCount] = useState('1')
@@ -191,6 +195,8 @@ export function AccountDialog({ account, onClose }: { account: PropAccount | nul
     result: cents(isDown ? -Math.abs(amount) : amount),
     profitTarget: optional(target),
     maxLoss: optional(maxLoss),
+    contracts: optional(contracts),
+    unit,
     note: note.trim(),
   }
   const paid = optional(cost)
@@ -277,6 +283,8 @@ export function AccountDialog({ account, onClose }: { account: PropAccount | nul
         <Text label="Amount (USD)" value={result} onChange={setResult} money placeholder="0" />
         <Text label="Profit target (optional)" value={target} onChange={setTarget} money />
         <Text label="Max loss (optional)" value={maxLoss} onChange={setMaxLoss} money />
+        <Text label={`${unit === 'micro' ? 'Micros' : 'Minis'} per trade (optional)`} value={contracts} onChange={setContracts} money />
+        <UnitField value={unit} onChange={setUnit} />
       </div>
       <Text label="Note (optional)" value={note} onChange={setNote} maxLength={MAX_NOTE_LENGTH} />
     </Form>

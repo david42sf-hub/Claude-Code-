@@ -5,7 +5,7 @@ import { capitalProgress, type Milestone } from '../domain/ledger'
 import { targetsFor } from '../domain/levels'
 import { percentOf, clamp } from '../domain/money'
 import { forecastGoals } from '../domain/projection'
-import { changeOf, percent, plural, shareOf, usd } from '../lib/format'
+import { changeOf, percent, shareOf, sizeOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 type Status = 'completed' | 'active' | 'upcoming'
@@ -150,7 +150,7 @@ export function Roadmap() {
                   {level && targets ? (
                     <dl className="mt-3 border-t pt-1 [&>div]:py-2">
                       <Row label="Trades a day" value={level.tradesPerDay} />
-                      <Row label="Size" value={plural(level.minis, 'mini')} />
+                      <Row label="Size" value={sizeOf(level)} />
                       <Row label="Gross profit" value={<Amount below pct={shareOf(targets.grossProfit, amount)}>{usd(targets.grossProfit)}</Amount>} />
                       <Row label="Withdraw" value={<Amount below pct={shareOf(targets.withdrawal, amount)}>{usd(targets.withdrawal)}</Amount>} />
                       <Row label="Reinvest" value={<Amount below pct={shareOf(targets.reinvestment, amount)}>{usd(targets.reinvestment)}</Amount>} />

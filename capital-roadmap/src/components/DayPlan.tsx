@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { formatDate, monthName, startOfMonth } from '../domain/dates'
 import { planByDay, type PlanDay } from '../domain/dayPlan'
 import { percentOf } from '../domain/money'
-import { changeOf, percent, plural, shareOf, signedUsd, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 import { Amount, Card, DataTable, ProjectionBadge, Signed } from './ui'
 
@@ -97,7 +97,7 @@ export function DayPlanCard() {
           {
             header: 'Level',
             cell: ({ level, isNewLevel }) => (
-              <Amount below pct={`${plural(level.tradesPerDay, 'trade')} × ${plural(level.minis, 'mini')}`}>
+              <Amount below pct={`${plural(level.tradesPerDay, 'trade')} × ${sizeOf(level)}`}>
                 <span className={isNewLevel ? 'font-semibold text-up' : ''}>
                   Level {level.id}
                   {isNewLevel && ' starts'}

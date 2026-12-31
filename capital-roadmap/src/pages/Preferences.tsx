@@ -1,5 +1,6 @@
 import { Download, FileUp, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { UnitField } from '../components/UnitField'
 import { NumberField } from '../components/NumberField'
 import {
   Amount,
@@ -16,11 +17,11 @@ import { parseBackup, serializeBackup } from '../data/backup'
 import { exportCsv, parseCsv, type SlashDateOrder } from '../data/csv'
 import { longDate } from '../domain/dates'
 import { DEFAULT_SETTINGS } from '../domain/defaults'
-import { targetsFor } from '../domain/levels'
+import { MICRO, targetsFor } from '../domain/levels'
 import { cents } from '../domain/money'
 import type { LevelConfig, Settings, Workspace } from '../domain/types'
 import { MAX_AMOUNT, validateSettings } from '../domain/validation'
-import { changeOf, plural, shareOf, signedUsd, usd } from '../lib/format'
+import { changeOf, plural, shareOf, signedUsd, sizeOf, usd } from '../lib/format'
 import { ReportButton } from '../components/ReportButton'
 import { chooseLook, savedLook, type Look } from '../lib/look'
 import { saveFile } from '../lib/saveFile'
@@ -97,7 +98,7 @@ function TradingSystem() {
             )}
           </Field>
           <NumberField label="Starting balance" prefix="$" {...field('startingBalance')} />
-          <NumberField label="Profit per trade, per mini" prefix="$" {...field('profitPerTradePerMini')} />
+          <NumberField label="Profit per trade, per mini" prefix="$" {...field('profitPerTradePerMini')} hint={Number.isFinite(draft.profitPerTradePerMini) ? `One micro is a tenth: ${usd(cents(draft.profitPerTradePerMini * MICRO))}` : undefined} />
           <NumberField label="Withdrawal" suffix="%" {...field('withdrawalPct')} />
           <NumberField label="Daily loss multiplier" suffix="×" {...field('lossMultiplier')} />
           <NumberField label="Trading days a week" suffix="days" {...field('tradingDaysPerWeek')} />
@@ -130,12 +131,13 @@ function TradingSystem() {
                       error={errors[`levels.${index}.tradesPerDay`]}
                     />
                     <NumberField
-                      label="Minis"
+                      label={level.unit === 'micro' ? 'Micros' : 'Minis'}
                       value={level.minis}
                       onChange={(minis) => setLevel(index, { minis })}
                       error={errors[`levels.${index}.minis`]}
                     />
                   </div>
+                  <UnitField value={level.unit} onChange={(unit) => setLevel(index, { unit })} />
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-sm">
                   {[
@@ -263,7 +265,7 @@ function ActiveLevel() {
           <option value="auto">Automatic, by account capital</option>
           {workspace.settings.levels.map((level) => (
             <option key={level.id} value={level.id}>
-              Level {level.id}: {plural(level.tradesPerDay, 'trade')}, {plural(level.minis, 'mini')}
+              Level {level.id}: {plural(level.tradesPerDay, 'trade')}, {sizeOf(level)}
             </option>
           ))}
         </select>

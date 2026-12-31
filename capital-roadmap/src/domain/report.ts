@@ -1,10 +1,10 @@
-import { changeOf, percent, plural, shareOf, signedUsd, usd, usdRound } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
 import { compoundDays, compoundPlan, compoundTotals, groupCompound, type CompoundRow } from './compound'
 import { longDate, mediumDate, monthName } from './dates'
 import { planByDay } from './dayPlan'
 import { capitalProgress, currentSession, type Ledger } from './ledger'
-import { targetsFor } from './levels'
+import { MICRO, targetsFor } from './levels'
 import { cents, percentOf } from './money'
 import { listPeriods, type Period, type PeriodKind } from './periods'
 import { RELIABLE_PACE_DAYS, forecastGoals, simulate } from './projection'
@@ -91,7 +91,7 @@ function propSection(book: PropFirms, today: ISODate): ReportSection {
         ? [
             {
               title: 'Accounts',
-              head: ['Account', 'Status', 'Started', 'Funded', 'Ended', 'Result', 'Result %', 'Target', 'Max loss', 'Invested', 'Collected'],
+              head: ['Account', 'Status', 'Started', 'Funded', 'Ended', 'Size', 'Result', 'Result %', 'Target', 'Max loss', 'Invested', 'Collected'],
               text: [1],
               rows: book.accounts.map((account) => {
                 const own = propTotals(book.money.filter((item) => item.accountId === account.id))
@@ -102,6 +102,7 @@ function propSection(book: PropFirms, today: ISODate): ReportSection {
                   date(account.startedOn),
                   date(account.fundedOn),
                   date(account.endedOn),
+                  account.contracts ? plural(account.contracts, account.unit) : '-',
                   signedUsd(account.result),
                   changeOf(account.result, account.size),
                   account.profitTarget ? usd(account.profitTarget) : '-',
@@ -246,14 +247,14 @@ export function buildReport(
       },
       {
         title: 'Daily parameters of each level (% of its threshold)',
-        head: ['Level', 'From', 'Trades', 'Minis', 'Gross profit', 'Withdraw', 'Reinvest', 'Max loss'],
+        head: ['Level', 'From', 'Trades', 'Size', 'Gross profit', 'Withdraw', 'Reinvest', 'Max loss'],
         rows: settings.levels.map((level) => {
           const targets = targetsFor(level, settings)
           return [
             `Level ${level.id}`,
             usd(level.threshold),
             String(level.tradesPerDay),
-            String(level.minis),
+            sizeOf(level),
             pair(usd(targets.grossProfit), shareOf(targets.grossProfit, level.threshold)),
             pair(usd(targets.withdrawal), shareOf(targets.withdrawal, level.threshold)),
             pair(usd(targets.reinvestment), shareOf(targets.reinvestment, level.threshold)),
@@ -299,14 +300,14 @@ export function buildReport(
       'Trading days ahead, assuming every target is met: theoretical, not guaranteed. Percentages compare with the balance each day opens with; growth, with the starting capital. Compound is what the compound table earns that day, for reference.',
     tables: [
       {
-        head: ['Day', 'Level', 'Trades', 'Minis', 'Target', 'Target %', 'Max loss', 'Max loss %', 'Compound', 'Balance if met', 'Growth'],
+        head: ['Day', 'Level', 'Trades', 'Size', 'Target', 'Target %', 'Max loss', 'Max loss %', 'Compound', 'Balance if met', 'Growth'],
         rows: planByDay(ledger, today)
           .filter((item) => item.isAhead)
           .map(({ date, level, targets, opening, closing, compound }) => [
             longDate(date),
             String(level.id),
             String(level.tradesPerDay),
-            String(level.minis),
+            sizeOf(level),
             usd(targets.grossProfit),
             shareOf(targets.grossProfit, opening),
             usd(-targets.maxLoss),
@@ -393,6 +394,7 @@ export function buildReport(
             title: 'Settings',
             rows: [
               ['Profit per trade, per mini', usd(settings.profitPerTradePerMini)],
+              ['Profit per trade, per micro', usd(cents(settings.profitPerTradePerMini * MICRO))],
               ['Withdrawal', percent(settings.withdrawalPct)],
               ['Maximum daily loss', `Reinvestment target x ${settings.lossMultiplier}`],
               [

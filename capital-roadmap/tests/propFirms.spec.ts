@@ -19,7 +19,7 @@ import { record, withRecords } from './helpers'
 
 const account = (id: string, rest: Partial<PropAccount> = {}): PropAccount => ({
   id, firm: 'Apex', size: 50_000, status: 'evaluation', startedOn: '2027-01-04', fundedOn: null, endedOn: null,
-  result: 0, profitTarget: 3_000, maxLoss: 2_500, note: '', ...rest,
+  result: 0, profitTarget: 3_000, maxLoss: 2_500, contracts: null, unit: 'mini', note: '', ...rest,
 })
 let count = 0
 const money = (date: string, kind: PropMoney['kind'], amount: number, accountId: string | null = null): PropMoney => ({

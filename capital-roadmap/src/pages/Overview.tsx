@@ -21,7 +21,7 @@ import {
   simulate,
   tradingDaysLeft,
 } from '../domain/projection'
-import { changeOf, percent, plural, shareOf, signedUsd, usd, usdRound } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
 
 function YearEndCard() {
@@ -198,7 +198,7 @@ function NextSession() {
           hint={compound === null ? 'No compound that day' : `${percent(ledger.settings.compound.dailyPct)}, for reference`}
         />
         <Stat size="lg" label="Withdraw if met" value={usd(targets.withdrawal)} hint={`${shareOf(targets.withdrawal, targets.grossProfit)} of the target`} />
-        <Stat size="lg" label="Trades" value={level.tradesPerDay} hint={`${plural(level.minis, 'mini')} each, Level ${level.id}`} />
+        <Stat size="lg" label="Trades" value={level.tradesPerDay} hint={`${sizeOf(level)} each, Level ${level.id}`} />
       </dl>
     </div>
   )
@@ -259,7 +259,7 @@ export function Overview() {
               )}
             </div>
             <p className="mt-1 text-muted">
-              Up to {plural(level.tradesPerDay, 'trade')} a day, {plural(level.minis, 'mini')} each
+              Up to {plural(level.tradesPerDay, 'trade')} a day, {sizeOf(level)} each
             </p>
             <p className="mt-1 text-muted">
               {progress.next ? (
@@ -363,7 +363,7 @@ export function Overview() {
             <Row label="Withdrawal target" value={<Amount pct={shareOf(targets.withdrawal, opening)}>{usd(targets.withdrawal)}</Amount>} />
             <Row label="Reinvestment target" value={<Amount pct={shareOf(targets.reinvestment, opening)}>{usd(targets.reinvestment)}</Amount>} />
             <Row label="Maximum trades today" value={level.tradesPerDay} />
-            <Row label="Minis per trade" value={level.minis} />
+            <Row label="Size per trade" value={sizeOf(level)} />
           </dl>
         </Card>
         <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} capital={opening} />

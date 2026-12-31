@@ -1,4 +1,5 @@
 import { percentOf } from '../domain/money'
+import type { LevelConfig } from '../domain/types'
 
 /** $1,200 · $1,200.50 · -$300. Cents appear only when there are any. */
 export function usd(value: number): string {
@@ -37,6 +38,9 @@ export function percent(value: number, digits = 1): string {
 export function plural(count: number, noun: string): string {
   return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`
 }
+
+/** "1 mini", "5 micros". */
+export const sizeOf = (level: Pick<LevelConfig, 'minis' | 'unit'>): string => plural(level.minis, level.unit)
 
 export function signedPercent(value: number, digits = 1): string {
   const text = percent(value, digits)

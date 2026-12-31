@@ -3,9 +3,16 @@ import type { DayTargets, ISODate, LevelConfig, LevelOverride, Settings } from '
 
 type TargetInputs = Pick<Settings, 'profitPerTradePerMini' | 'withdrawalPct' | 'lossMultiplier'>
 
-/** Every daily parameter of a level follows from trades, minis and three settings. */
+/** A micro contract is a tenth of a mini. */
+export const MICRO = 0.1
+
+/** Profit target of one trade at this level's size. */
+export const profitPerTrade = (level: LevelConfig, settings: Pick<Settings, 'profitPerTradePerMini'>) =>
+  cents(level.minis * settings.profitPerTradePerMini * (level.unit === 'micro' ? MICRO : 1))
+
+/** Every daily parameter of a level follows from trades, contracts and three settings. */
 export function targetsFor(level: LevelConfig, settings: TargetInputs): DayTargets {
-  const grossProfit = cents(level.tradesPerDay * level.minis * settings.profitPerTradePerMini)
+  const grossProfit = cents(level.tradesPerDay * profitPerTrade(level, settings))
   const withdrawal = cents((grossProfit * settings.withdrawalPct) / 100)
   const reinvestment = cents(grossProfit - withdrawal)
   return {

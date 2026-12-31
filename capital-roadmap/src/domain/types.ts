@@ -1,12 +1,16 @@
 /** Calendar date as YYYY-MM-DD, in the trader's local calendar. Never a timestamp. */
 export type ISODate = string
 
+export type ContractUnit = 'mini' | 'micro'
+
 export interface LevelConfig {
   id: number
   /** Account balance that unlocks the level. */
   threshold: number
   tradesPerDay: number
+  /** Contracts per trade, of the kind in `unit`. Named before micros existed; saved data uses it. */
   minis: number
+  unit: ContractUnit
 }
 
 /** What the trader can change in the compound table. */
@@ -84,6 +88,9 @@ export interface PropAccount {
   result: number
   profitTarget: number | null
   maxLoss: number | null
+  /** Contracts per trade, of the kind in `unit`. */
+  contracts: number | null
+  unit: ContractUnit
   note: string
 }
 

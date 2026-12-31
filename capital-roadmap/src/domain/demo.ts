@@ -1,6 +1,7 @@
 import { addDays, weekday } from './dates'
 import { emptyWorkspace } from './defaults'
 import { buildLedger, currentSession } from './ledger'
+import { profitPerTrade } from './levels'
 import { cents } from './money'
 import { EXAMPLE_STEPS } from './propFirms'
 import type { ISODate, PropAccount, PropFirms, PropMoney, PropMoneyKind, Workspace } from './types'
@@ -31,7 +32,7 @@ export function createDemoWorkspace(today: ISODate): Workspace {
     const { level, targets } = currentSession(buildLedger(workspace), date)
     let grossPnl = 0
     for (let trade = 0; trade < level.tradesPerDay; trade++) {
-      const perTrade = workspace.settings.profitPerTradePerMini * level.minis
+      const perTrade = profitPerTrade(level, workspace.settings)
       grossPnl += next() < 0.66 ? perTrade * (0.8 + next() * 0.25) : -perTrade * (0.7 + next() * 0.3)
     }
     grossPnl = Math.max(-targets.maxLoss, Math.round(grossPnl / 5) * 5)
@@ -55,7 +56,7 @@ function demoPropFirms(today: ISODate): PropFirms {
   const ago = (days: number) => addDays(today, -days)
   const account = (id: string, firm: string, size: number, rest: Partial<PropAccount>): PropAccount => ({
     id, firm, size, status: 'evaluation', startedOn: today, fundedOn: null, endedOn: null, result: 0,
-    profitTarget: size * 0.06, maxLoss: size * 0.05, note: '', ...rest,
+    profitTarget: size * 0.06, maxLoss: size * 0.05, contracts: size / 50_000, unit: 'mini', note: '', ...rest,
   })
   const money = (days: number, accountId: string | null, kind: PropMoneyKind, amount: number, note = ''): PropMoney => ({
     id: `demo-money-${days}-${accountId}-${kind}`, date: ago(days), accountId, kind, amount, note,

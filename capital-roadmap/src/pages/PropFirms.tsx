@@ -24,7 +24,7 @@ import {
   type PropProgress,
 } from '../domain/propFirms'
 import type { PropAccount, PropMoney, PropStatus, PropStep } from '../domain/types'
-import { changeOf, percent, plural, shareOf, signedUsd, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 type Open =
@@ -368,6 +368,10 @@ function Accounts({ accounts, money, names, onEdit }: {
                     <Signed value={account.result}>{signedUsd(account.result)}</Signed>
                   </Amount>
                 ),
+              },
+              {
+                header: 'Size',
+                cell: (account) => (account.contracts ? sizeOf({ minis: account.contracts, unit: account.unit }) : '—'),
               },
               {
                 header: 'Target',

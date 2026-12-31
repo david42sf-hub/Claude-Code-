@@ -101,6 +101,7 @@ export function Projections({
           />
           <NumberField
             label="Profit per trade, per mini"
+            hint="One micro counts as a tenth"
             prefix="$"
             value={inputs.profitPerTrade}
             onChange={(profitPerTrade) => set({ profitPerTrade })}
