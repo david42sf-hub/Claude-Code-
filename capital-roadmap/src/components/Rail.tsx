@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { mediumDate, shortDate } from '../domain/dates'
 import type { ISODate } from '../domain/types'
-import { usd } from '../lib/format'
+import { axisUsd, usdRound } from '../lib/format'
 
 interface Label {
   /** Left edge in pixels. */
@@ -68,7 +68,7 @@ export function Rail({
   const hasDates = points.some((point) => point.date)
   // Room for one name: "$25,000" or "$25K", and its date.
   const isWide = window.matchMedia('(min-width: 48rem)').matches
-  const size = isWide ? (hasDates ? 88 : 62) : 40
+  const size = isWide ? (hasDates ? 88 : 62) : points.some((point) => point.shortName.length > 6 || point.amount >= 1e6) ? 48 : 40
   const labels = placeLabels(
     points.map((point) => point.at),
     [...new Set([points.length - 1, next, ...points.keys()])],
@@ -88,7 +88,7 @@ export function Rail({
       >
         <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-line" />
         <div
-          className={`absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full transition-[width] duration-700 ${theoretical ? 'bg-plan' : 'bg-up-mark'}`}
+          className={`absolute top-1/2 left-0 h-1.5 -translate-y-1/2 rounded-full transition-[width] duration-700 ${theoretical ? 'bg-compound' : 'bg-up-mark'}`}
           style={{ width: `${position}%` }}
         />
         {points.map(({ amount, at, reached }) => (
@@ -99,7 +99,7 @@ export function Rail({
           />
         ))}
         <span
-          className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-page bg-ink ring-2 transition-[left] duration-700 ${theoretical ? 'ring-plan' : 'ring-up-mark'}`}
+          className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-page bg-ink ring-2 transition-[left] duration-700 ${theoretical ? 'ring-compound' : 'ring-up-mark'}`}
           style={{ left: `clamp(8px, ${position}%, calc(100% - 8px))` }}
         />
       </div>
@@ -113,8 +113,8 @@ export function Rail({
               style={place && { left: place.left, width: size }}
             >
               <span className="block text-xs font-medium tabular-nums md:text-sm">
-                <span className="md:hidden">${amount / 1000}K</span>
-                <span className="hidden md:inline">{usd(amount)}</span>
+                <span className="md:hidden">{amount < 10_000 ? `$${amount / 1000}K` : axisUsd(amount)}</span>
+                <span className="hidden md:inline">{usdRound(amount)}</span>
               </span>
               <span className="block text-xs text-faint md:text-[13px]">
                 <span className="md:hidden">{shortName}</span>

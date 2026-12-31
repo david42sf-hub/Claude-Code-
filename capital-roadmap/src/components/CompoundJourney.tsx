@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { compoundDays, compoundGoals, compoundPlan, compoundTop } from '../domain/compound'
+import { compoundDays, compoundGoals, compoundPlan, COMPOUND_2027 } from '../domain/compound'
 import { daysBetween, longDate, mediumDate } from '../domain/dates'
 import { planByDay, planReaches } from '../domain/dayPlan'
 import { cents, clamp, percentOf } from '../domain/money'
 import { COMPOUND_STEPS, saveStep, savedStep } from '../lib/compoundStep'
 import { changeOf, percent, plural, roughTime, shareOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
+import { niceScale } from './charts/scale'
 import { Rail } from './Rail'
 import { Amount, Button, Card, DataTable, ProjectionBadge, Stat } from './ui'
 
@@ -19,11 +20,15 @@ export function CompoundJourney() {
   const [limit, setLimit] = useState(PAGE)
   const { startBalance, dailyPct, reinvestPct } = settings.compound
   const { rows, plan } = useMemo(
-    () => ({ rows: compoundDays(compoundPlan(settings.compound)), plan: planByDay(ledger, today) }),
+    () => ({ rows: compoundDays(compoundPlan(settings.compound)), plan: planByDay(ledger, today, COMPOUND_2027.endDate) }),
     [ledger, today, settings.compound],
   )
-  const top = compoundTop(startBalance, step, settings.finalGoal)
-  const goals = compoundGoals(rows, startBalance, step, top)
+  const { finalGoal } = settings
+  const top = rows.at(-1)!.balance
+  const goals = compoundGoals(rows, startBalance, step, [finalGoal])
+  // The line has room for a few round amounts, whatever the list below shows.
+  const [low, high] = niceScale(0, top).ticks as [number, number]
+  const marks = compoundGoals(rows, startBalance, high - low, [finalGoal])
 
   // The same session as the account's plan: the next one once today's result is recorded.
   const session = plan.find((item) => item.isAhead)?.date ?? today
@@ -31,15 +36,15 @@ export function CompoundJourney() {
   const balance = done.at(-1)?.balance ?? startBalance
   const next = rows[done.length]
   const at = (amount: number) => clamp(percentOf(amount - startBalance, top - startBalance), 0, 100)
-  const ahead = goals.findIndex((goal) => goal.amount > balance)
-  const final = goals.at(-1)!.row
+  const ahead = marks.findIndex((goal) => goal.amount > balance)
+  const final = rows.at(-1)!
   const first = rows[0]!.date
 
   return (
     <Card
       projection
-      title={final ? `Compound reaches ${usd(top)} on ${mediumDate(final.date)}` : `Compound does not reach ${usd(top)} in 2027`}
-      subtitle={`${usd(startBalance)} from ${mediumDate(first)}, gaining ${percent(dailyPct)} a day with ${percent(reinvestPct)} reinvested`}
+      title={`Compound from ${usd(startBalance)} to ${usd(top)}`}
+      subtitle={`${mediumDate(first)} to ${mediumDate(final.date)}, gaining ${percent(dailyPct)} a day with ${percent(reinvestPct)} reinvested`}
       action={<ProjectionBadge />}
     >
       <div className="rounded-md border bg-well px-4 py-4 sm:px-5">
@@ -68,8 +73,8 @@ export function CompoundJourney() {
           valueText={`Compound balance ${usd(balance)}`}
           progress={at(balance)}
           position={at(balance)}
-          next={ahead < 0 ? goals.length - 1 : ahead}
-          points={goals.map(({ amount, row }) => ({
+          next={ahead < 0 ? marks.length - 1 : ahead}
+          points={marks.map(({ amount, row }) => ({
             amount,
             at: at(amount),
             name: row ? `Day ${row.day}` : '—',
@@ -82,7 +87,7 @@ export function CompoundJourney() {
 
       <div className="mt-6 mb-4 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
         <h3 className="font-semibold">How long each step takes</h3>
-        <div className="flex gap-1" role="group" aria-label="Show every">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Show every">
           {COMPOUND_STEPS.map((item) => (
             <button
               key={item}
@@ -93,7 +98,7 @@ export function CompoundJourney() {
                 saveStep(item)
                 setLimit(PAGE)
               }}
-              className={`h-10 rounded-md border px-3 text-sm font-medium transition-colors ${step === item ? 'border-line-strong bg-raised text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+              className={`h-10 rounded-md border px-2 text-sm sm:px-3 font-medium transition-colors ${step === item ? 'border-line-strong bg-raised text-ink' : 'border-transparent text-muted hover:text-ink'}`}
             >
               {usd(item)}
             </button>
@@ -108,7 +113,17 @@ export function CompoundJourney() {
           {
             header: 'Balance',
             cell: ({ amount }) => (
-              <Amount below pct={changeOf(amount - startBalance, startBalance)}>
+              <Amount
+                below
+                pct={
+                  <>
+                    {changeOf(amount - startBalance, startBalance)}
+                    {(amount === finalGoal || amount === top) && (
+                      <span className="block">{amount === top ? 'end of 2027' : 'your goal'}</span>
+                    )}
+                  </>
+                }
+              >
                 <span className="font-semibold">{usd(amount)}</span>
               </Amount>
             ),
@@ -138,11 +153,12 @@ export function CompoundJourney() {
         ]}
       />
       {goals.length > limit && (
-        <div className="mt-4 flex items-center justify-center gap-4 text-sm text-muted">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted">
           <span>
             Showing {limit} of {goals.length}
           </span>
           <Button onClick={() => setLimit(limit + PAGE * 3)}>Show more</Button>
+          <Button onClick={() => setLimit(goals.length)}>Show all</Button>
         </div>
       )}
       <p className="mt-4 text-sm text-faint">

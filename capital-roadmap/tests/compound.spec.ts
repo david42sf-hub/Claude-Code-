@@ -98,18 +98,23 @@ describe('editable compound', () => {
 })
 
 describe('compound goals', () => {
-  it('dates every step up to the final goal', () => {
-    const goals = compoundGoals(days, 20_000, 10_000, 85_000)
-    expect(goals.map((goal) => goal.amount)).toEqual([30_000, 40_000, 50_000, 60_000, 70_000, 80_000, 85_000])
+  it('dates every step to the last day of the table, with the goal among them', () => {
+    const goals = compoundGoals(days, 20_000, 10_000, [85_000])
+    const last = days.at(-1)!
+    expect(goals.slice(0, 8).map((goal) => goal.amount)).toEqual(
+      [30_000, 40_000, 50_000, 60_000, 70_000, 80_000, 85_000, 90_000],
+    )
     expect(goals[0]!.row).toMatchObject({ date: '2027-02-03', day: 22 })
+    expect(goals.at(-1)).toEqual({ amount: last.balance, row: last })
     for (const { amount, row } of goals) {
       expect(row!.balance).toBeGreaterThanOrEqual(amount)
       expect(row!.balance - row!.reinvested).toBeLessThan(amount)
     }
   })
-  it('starts above the capital and leaves out what is not reached', () => {
-    expect(compoundGoals(days, 18_500, 1_000, 21_000).map((goal) => goal.amount)).toEqual([19_000, 20_000, 21_000])
-    expect(compoundGoals(days, 20_000, 1_000, 21_500).map((goal) => goal.amount)).toEqual([21_000, 21_500])
-    expect(compoundGoals(days, 20_000, 10_000, 50_000_000).at(-1)!.row).toBeNull()
+  it('starts above the capital and lists nothing twice', () => {
+    expect(compoundGoals(days, 18_500, 1_000).slice(0, 2).map((goal) => goal.amount)).toEqual([19_000, 20_000])
+    const goals = compoundGoals(days, 20_000, 10_000, [50_000, 20_000, 1e9])
+    expect(new Set(goals.map((goal) => goal.amount)).size).toBe(goals.length)
+    expect(goals.some((goal) => goal.amount === 20_000 || goal.amount === 1e9)).toBe(false)
   })
 })

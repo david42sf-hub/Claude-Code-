@@ -20,6 +20,7 @@ export const COLORS = {
   down: 'var(--color-down-mark)',
   withdrawn: 'var(--color-out-mark)',
   plan: 'var(--color-plan)',
+  compound: 'var(--color-compound)',
 }
 
 const tick = { fill: 'var(--color-faint)', fontSize: 12 }
@@ -197,6 +198,105 @@ export function TrendChart({
               />
             ),
           )}
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+/** Marks a path where its row says `<key>Mark`: a circle or, for the second path, a diamond. */
+function PathMark({
+  cx,
+  cy,
+  payload,
+  name,
+  color,
+  diamond,
+}: {
+  cx?: number
+  cy?: number
+  payload?: Record<string, unknown>
+  name: string
+  color: string
+  diamond: boolean
+}) {
+  if (cx === undefined || cy === undefined || !payload?.[`${name}Mark`]) return null
+  const ring = { fill: color, stroke: 'var(--color-surface)', strokeWidth: 2 }
+  return diamond ? (
+    <path d={`M${cx},${cy - 7}L${cx + 7},${cy}L${cx},${cy + 7}L${cx - 7},${cy}Z`} {...ring} />
+  ) : (
+    <circle cx={cx} cy={cy} r={5.5} {...ring} />
+  )
+}
+
+/**
+ * Two paths over the same days, with every level drawn across and named in the right margin,
+ * clear of the lines. Marks show the day each path gets to each level.
+ */
+export function PathsChart({
+  label,
+  data,
+  series,
+  formatX,
+  formatXLong = formatX,
+  height = 380,
+  levels,
+}: Shared & { levels: { value: number; name: string; shortName: string }[] }) {
+  const isWide = window.matchMedia('(min-width: 48rem)').matches
+  const values = [...numbers(data, series.map((item) => item.key)), ...levels.map((item) => item.value)]
+  const scale = niceScale(Math.min(0, ...values), Math.max(...values))
+  // Names need about 15px each: from the top down, skip those that would touch the one above.
+  const perDollar = (height - 40) / (scale.domain[1] - scale.domain[0])
+  let above = Infinity
+  const named = new Set<number>()
+  for (const { value } of levels.toReversed()) {
+    if ((above - value) * perDollar < 15) continue
+    named.add(value)
+    above = value
+  }
+  return (
+    <div role="img" aria-label={label} style={{ height }}>
+      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height }}>
+        <ComposedChart data={data} margin={{ ...margin, right: isWide ? 116 : 42 }}>
+          {frame(formatX, scale)}
+          {levels.map((item) => (
+            <ReferenceLine
+              key={item.value}
+              y={item.value}
+              stroke="var(--color-plan)"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+              label={
+                named.has(item.value)
+                  ? {
+                      value: isWide ? `${item.name}, ${axisUsd(item.value)}` : item.shortName,
+                      position: 'right',
+                      offset: 12,
+                      fill: 'var(--color-muted)',
+                      fontSize: 12,
+                    }
+                  : undefined
+              }
+            />
+          ))}
+          <Tooltip
+            cursor={{ stroke: 'var(--color-line-strong)' }}
+            isAnimationActive={false}
+            content={<ChartTooltip series={series} formatX={formatXLong} />}
+          />
+          {series.map((item, index) => (
+            <Line
+              key={item.key}
+              dataKey={item.key}
+              stroke={item.color}
+              strokeWidth={2}
+              strokeLinecap="round"
+              connectNulls
+              isAnimationActive={false}
+              dot={<PathMark name={item.key} color={item.color} diamond={index > 0} />}
+              activeDot={{ r: 4, stroke: 'var(--color-surface)', strokeWidth: 2 }}
+            />
+          ))}
         </ComposedChart>
       </ResponsiveContainer>
     </div>

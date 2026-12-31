@@ -1,6 +1,7 @@
-import { changeOf, percent, plural, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
+import { changeOf, leadText, percent, plural, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
-import { compoundDays, compoundGoals, compoundPlan, compoundTop, compoundTotals, groupCompound, type CompoundRow } from './compound'
+import { comparePaths, type Arrival } from './compare'
+import { compoundDays, compoundGoals, compoundPlan, compoundTotals, groupCompound, type CompoundRow } from './compound'
 import { longDate, mediumDate, monthName } from './dates'
 import { planByDay, planReaches } from './dayPlan'
 import { capitalProgress, currentSession, type Ledger } from './ledger'
@@ -216,6 +217,7 @@ export function buildReport(
     ],
   }
 
+  const comparison = comparePaths(ledger, today)
   const roadmap: ReportSection = {
     title: 'Capital roadmap and dates',
     intro: forecast.pace
@@ -244,6 +246,19 @@ export function buildReport(
               : '-',
             goal?.atPlan ? `${mediumDate(goal.atPlan.date)} (${plural(goal.atPlan.tradingDays, 'trading day')})` : '-',
           ]
+        }),
+      },
+      {
+        title: `Your plan and the compound (from ${usd(settings.compound.startBalance)}), if every target is met`,
+        head: ['Level', 'Balance', 'Your plan', 'Trading days', 'Compound', 'Trading days', 'First'],
+        rows: comparison.levels.map((item) => {
+          const cells = (arrival: Arrival) =>
+            arrival.kind === 'start'
+              ? ['From the start', '-']
+              : arrival.kind === 'never'
+                ? ['Not in 2027', '-']
+                : [mediumDate(arrival.date), arrival.kind === 'ahead' ? String(arrival.days) : 'Already there']
+          return [item.name, usd(item.amount), ...cells(item.plan), ...cells(item.compound), leadText(item)]
         }),
       },
       {
@@ -411,7 +426,7 @@ export function buildReport(
       },
       ...(book.accounts.length || book.money.length || book.steps.length ? [propSection(book, printedOn)] : []),
       compoundSection(settings, progress.milestones.map((item) => item.amount), (amount) => {
-        const date = planReaches(ledger, dayPlan, amount)
+        const date = planReaches(ledger, comparison.plan, amount)
         return date === null ? '—' : date === 'Reached' ? date : mediumDate(date)
       }),
     ],
@@ -460,9 +475,9 @@ function compoundSection(
         ],
       },
       {
-        title: `Every ${usd(GOAL_STEP)}`,
+        title: `Every ${usd(GOAL_STEP)}, to the end of 2027`,
         head: ['Balance', 'Growth', 'Trading days', 'Compound reaches it', 'Target that day', 'Your plan, targets met'],
-        rows: compoundGoals(days, plan.startBalance, GOAL_STEP, compoundTop(plan.startBalance, GOAL_STEP, settings.finalGoal)).map(
+        rows: compoundGoals(days, plan.startBalance, GOAL_STEP, [settings.finalGoal]).map(
           ({ amount, row }) => [
             usd(amount),
             grown(amount),

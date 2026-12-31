@@ -6,6 +6,7 @@ import { useRecordDialog } from '../components/RecordDialog'
 import { RiskPanel } from '../components/RiskPanel'
 import { CompoundJourney } from '../components/CompoundJourney'
 import { CompoundRow } from '../components/CompoundRow'
+import { PathComparison } from '../components/PathComparison'
 import { StartCard } from '../components/StartCard'
 import { TargetLine } from '../components/TargetCard'
 import { Amount, Badge, Button, Card, DataTable, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
@@ -365,6 +366,7 @@ export function Overview() {
       )}
 
       <GoalDateCard />
+      <PathComparison />
       <CompoundJourney />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-card border pane p-5 sm:p-6 lg:grid-cols-4">

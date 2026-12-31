@@ -147,7 +147,7 @@ export function Compound() {
         <TrendChart
           label="Line chart of the compound balance through 2027"
           data={chart}
-          series={[{ key: 'balance', name: 'Balance', color: COLORS.plan, dashed: true }]}
+          series={[{ key: 'balance', name: 'Balance', color: COLORS.compound, dashed: true }]}
           formatX={shortDate}
           formatXLong={longDate}
         />

@@ -51,9 +51,9 @@ const MAX_DAYS_AHEAD = 260
 /**
  * Target and loss limit of every trading day since the first record. Days ahead assume each
  * target is met, so their level follows that path; the list ends with the month that reaches
- * the final goal, and always covers the next month.
+ * the final goal, and always covers the next month. `until` makes it go on at least to that day.
  */
-export function planByDay(ledger: Ledger, today: ISODate): PlanDay[] {
+export function planByDay(ledger: Ledger, today: ISODate, until?: ISODate): PlanDay[] {
   const { settings, overrides, days } = ledger
   const { tradingDaysPerWeek } = settings
   const compound = compoundTargets(settings)
@@ -88,6 +88,7 @@ export function planByDay(ledger: Ledger, today: ISODate): PlanDay[] {
 
   let { balance, peak } = ledger
   let end = endOfMonth(addDays(endOfMonth(ahead), 1))
+  if (until && until > end) end = until
   let reached = peak >= settings.finalGoal
   let count = 0
   for (let date = ahead; count < MAX_DAYS_AHEAD && (!reached || date <= end); date = addDays(date, 1)) {

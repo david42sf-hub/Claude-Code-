@@ -1,4 +1,4 @@
-export const COMPOUND_STEPS = [1_000, 5_000, 10_000] as const
+export const COMPOUND_STEPS = [1_000, 5_000, 10_000, 100_000] as const
 export type CompoundStep = (typeof COMPOUND_STEPS)[number]
 
 const KEY = 'trading-capital-roadmap:compound-step'

@@ -96,15 +96,20 @@ export interface CompoundGoal {
   row: CompoundRow | null
 }
 
-/** Where the list of goals ends: the final goal, or ten steps on if the compound starts above it. */
-export const compoundTop = (startBalance: number, step: number, finalGoal: number): number =>
-  finalGoal > startBalance ? finalGoal : (Math.floor(startBalance / step) + 10) * step
-
-/** Every `step` dollars from the starting capital up to `top`, which always closes the list. */
-export function compoundGoals(rows: CompoundRow[], startBalance: number, step: number, top: number): CompoundGoal[] {
-  const amounts: number[] = []
+/**
+ * Every `step` dollars from the starting capital to the last balance of the table, which closes
+ * the list. `extra` amounts, such as the trader's goal, take their place among them.
+ */
+export function compoundGoals(
+  rows: CompoundRow[],
+  startBalance: number,
+  step: number,
+  extra: number[] = [],
+): CompoundGoal[] {
+  const top = rows.at(-1)!.balance
+  const amounts = extra.filter((amount) => amount > startBalance && amount < top)
   for (let amount = (Math.floor(startBalance / step) + 1) * step; amount < top; amount += step) amounts.push(amount)
-  return [...amounts, top].map((amount) => ({
+  return [...new Set([...amounts, top])].sort((a, b) => a - b).map((amount) => ({
     amount,
     row: rows.find((row) => row.balance >= amount) ?? null,
   }))

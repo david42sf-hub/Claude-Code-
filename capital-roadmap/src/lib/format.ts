@@ -1,4 +1,5 @@
 import { percentOf } from '../domain/money'
+import type { LevelComparison } from '../domain/compare'
 import type { LevelConfig } from '../domain/types'
 
 /** $1,200 · $1,200.50 · -$300. Cents appear only when there are any. */
@@ -37,6 +38,17 @@ export function percent(value: number, digits = 1): string {
 
 export function plural(count: number, noun: string): string {
   return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** Which path gets to a level first, and by how much: "Compound, 23 days sooner". */
+export function leadText({ plan, compound, compoundLead }: LevelComparison): string {
+  if (compoundLead !== null) {
+    if (compoundLead === 0) return 'Same day'
+    return `${compoundLead > 0 ? 'Compound' : 'Your plan'}, ${plural(Math.abs(compoundLead), 'day')} sooner`
+  }
+  const rank = { start: 0, reached: 1, ahead: 1, never: 2 }
+  const difference = rank[plan.kind] - rank[compound.kind]
+  return difference === 0 ? '—' : difference > 0 ? 'Compound' : 'Your plan'
 }
 
 /** Rough length of a stretch: "3 days", "about 5 weeks", "about 7 months". */

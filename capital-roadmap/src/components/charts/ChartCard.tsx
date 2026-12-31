@@ -9,7 +9,7 @@ export interface Series {
   dashed?: boolean
 }
 
-function Legend({ series }: { series: Series[] }) {
+export function Legend({ series }: { series: Series[] }) {
   return (
     <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
       {series.map((item) => (
