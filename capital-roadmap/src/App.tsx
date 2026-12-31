@@ -13,6 +13,7 @@ import { Overview } from './pages/Overview'
 import { PeriodPage } from './pages/PeriodPage'
 import { Preferences } from './pages/Preferences'
 import { Projections, type ProjectionDraft } from './pages/Projections'
+import { PropFirms } from './pages/PropFirms'
 import { Roadmap } from './pages/Roadmap'
 import { AccountProvider, type CorruptData } from './state/account'
 import { useRoute } from './state/useRoute'
@@ -104,6 +105,7 @@ function Pages() {
     analytics: () => <Analytics />,
     projections: () => <Projections draft={projection} onChange={setProjection} />,
     compound: () => <Compound />,
+    propfirms: () => <PropFirms />,
     preferences: () => <Preferences />,
   }[route]
   return <Shell route={route}>{page()}</Shell>

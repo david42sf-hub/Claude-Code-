@@ -2,6 +2,7 @@ import { COMPOUND_2027 } from './compound'
 import { isISODate } from './dates'
 import { DEFAULT_COMPOUND } from './defaults'
 import { cents } from './money'
+import { emptyPropFirms } from './propFirms'
 import type {
   BalanceAdjustment,
   CompoundSettings,
@@ -9,6 +10,13 @@ import type {
   ISODate,
   LevelConfig,
   LevelOverride,
+  PropAccount,
+  PropFirms,
+  PropMetric,
+  PropMoney,
+  PropMoneyKind,
+  PropStatus,
+  PropStep,
   Settings,
   Workspace,
 } from './types'
@@ -137,6 +145,111 @@ export function recordProblem(record: Omit<DailyRecord, 'id'>): string | null {
   return null
 }
 
+const isOptionalDate = (value: unknown): value is ISODate | null => value === null || isISODate(value)
+const isOptionalPositive = (value: unknown): value is number | null =>
+  value === null || (isAmount(value) && value > 0)
+export const MAX_NAME_LENGTH = 60
+const isName = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_NAME_LENGTH
+
+const PROP_STATUS: PropStatus[] = ['evaluation', 'funded', 'failed', 'closed']
+const PROP_KINDS: PropMoneyKind[] = ['evaluation', 'activation', 'reset', 'subscription', 'other', 'payout']
+const PROP_METRICS: PropMetric[] = ['funded', 'capital', 'collected', 'net', 'manual']
+
+/** Rules shared by the prop firm forms and stored data. */
+export function propAccountProblem(account: PropAccount): string | null {
+  const { status, startedOn, fundedOn, endedOn } = account
+  if (!isName(account.firm)) return 'Enter the name of the firm.'
+  if (!isAmount(account.size) || account.size <= 0) return 'Enter an account size above zero.'
+  if (!PROP_STATUS.includes(status)) return 'The status is not valid.'
+  if (!isISODate(startedOn)) return 'Enter the start date.'
+  if (!isOptionalDate(fundedOn) || !isOptionalDate(endedOn)) return 'A date is not valid.'
+  if (status === 'funded' && !fundedOn) return 'Enter the date it was funded.'
+  if (status === 'evaluation' && fundedOn) return 'An evaluation has no funded date yet.'
+  const ended = status === 'failed' || status === 'closed'
+  if (ended && !endedOn) return 'Enter the date it ended.'
+  if (!ended && endedOn) return 'An open account has no end date.'
+  if (fundedOn && fundedOn < startedOn) return 'It cannot be funded before it started.'
+  if (endedOn && endedOn < (fundedOn ?? startedOn)) return 'It cannot end before it started or was funded.'
+  if (!isAmount(account.result)) return 'The result is not a valid amount.'
+  if (!isOptionalPositive(account.profitTarget)) return 'The profit target must be above zero.'
+  if (!isOptionalPositive(account.maxLoss)) return 'The maximum loss must be above zero.'
+  return null
+}
+
+export function propMoneyProblem(item: PropMoney): string | null {
+  if (!isISODate(item.date)) return 'The date is not valid.'
+  if (!PROP_KINDS.includes(item.kind)) return 'The type is not valid.'
+  if (!isAmount(item.amount) || item.amount <= 0) return 'Enter an amount above zero.'
+  return null
+}
+
+export function propStepProblem(step: PropStep): string | null {
+  if (!isName(step.title)) return 'Enter a name for the step.'
+  if (!PROP_METRICS.includes(step.metric)) return 'The goal type is not valid.'
+  if (step.metric !== 'manual' && (!isAmount(step.target) || step.target <= 0))
+    return 'Enter a goal above zero.'
+  if (step.metric === 'funded' && !Number.isInteger(step.target)) return 'Enter a whole number of accounts.'
+  if (!isOptionalDate(step.dueOn) || !isOptionalDate(step.doneOn)) return 'A date is not valid.'
+  return null
+}
+
+function parsePropFirms(input: unknown, errors: string[]): PropFirms {
+  // Data saved before this section existed has none.
+  if (input === undefined) return emptyPropFirms()
+  const book = isObject(input) ? input : {}
+  const read = <T extends { id: string }>(key: keyof PropFirms, name: string, build: (fields: Fields) => T, problem: (item: T) => string | null): T[] => {
+    const value = book[key]
+    if (!Array.isArray(value)) {
+      errors.push(`Prop firms: "${key}" is not a list.`)
+      return []
+    }
+    const ids = new Set<string>()
+    return value.map((raw, index) => {
+      const item = build(isObject(raw) ? raw : {})
+      const found = !item.id || ids.has(item.id) ? 'The identifier is missing or repeated.' : problem(item)
+      if (found) errors.push(`Prop firm ${name} ${index + 1}: ${found}`)
+      ids.add(item.id)
+      return item
+    })
+  }
+  const id = (fields: Fields) => (typeof fields.id === 'string' ? fields.id : '')
+  const note = (fields: Fields) => (typeof fields.note === 'string' ? fields.note.slice(0, MAX_NOTE_LENGTH) : '')
+  const accounts = read<PropAccount>('accounts', 'account', (fields) => ({
+    id: id(fields),
+    firm: fields.firm as string,
+    size: fields.size as number,
+    status: fields.status as PropStatus,
+    startedOn: fields.startedOn as ISODate,
+    fundedOn: (fields.fundedOn ?? null) as ISODate | null,
+    endedOn: (fields.endedOn ?? null) as ISODate | null,
+    result: fields.result as number,
+    profitTarget: (fields.profitTarget ?? null) as number | null,
+    maxLoss: (fields.maxLoss ?? null) as number | null,
+    note: note(fields),
+  }), propAccountProblem)
+  const known = new Set<unknown>([null, ...accounts.map((account) => account.id)])
+  return {
+    accounts,
+    money: read<PropMoney>('money', 'payment', (fields) => ({
+      id: id(fields),
+      date: fields.date as ISODate,
+      accountId: (fields.accountId ?? null) as string | null,
+      kind: fields.kind as PropMoneyKind,
+      amount: fields.amount as number,
+      note: note(fields),
+    }), (item) => (known.has(item.accountId) ? propMoneyProblem(item) : 'Its account does not exist.')),
+    steps: read<PropStep>('steps', 'step', (fields) => ({
+      id: id(fields),
+      title: fields.title as string,
+      metric: fields.metric as PropMetric,
+      target: (fields.target ?? 0) as number,
+      dueOn: (fields.dueOn ?? null) as ISODate | null,
+      doneOn: (fields.doneOn ?? null) as ISODate | null,
+    }), propStepProblem),
+  }
+}
+
 const newId = () => globalThis.crypto.randomUUID()
 
 /** Validates data from storage or a backup file before anything trusts it. */
@@ -188,6 +301,8 @@ export function parseWorkspace(input: unknown): Result<Workspace> {
     return { from: fields.from as string, levelId: fields.levelId as number | null }
   })
 
+  const propFirms = parsePropFirms(input.propFirms, errors)
+
   if (errors.length || !settings) return { ok: false, errors }
   return {
     ok: true,
@@ -198,6 +313,7 @@ export function parseWorkspace(input: unknown): Result<Workspace> {
         .sort((a, b) => a.date.localeCompare(b.date)),
       adjustments,
       levelOverrides,
+      propFirms,
     },
   }
 }

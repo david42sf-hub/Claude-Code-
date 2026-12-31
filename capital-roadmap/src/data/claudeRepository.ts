@@ -43,6 +43,7 @@ function pack(workspace: Workspace): Record<string, unknown> {
     settings: workspace.settings,
     adjustments: workspace.adjustments,
     levelOverrides: workspace.levelOverrides,
+    propFirms: workspace.propFirms,
     records: workspace.records.map((r) => [r.date, r.grossPnl, r.withdrawal, r.note]),
   }
 }

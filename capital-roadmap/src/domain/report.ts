@@ -8,7 +8,8 @@ import { targetsFor } from './levels'
 import { cents, percentOf } from './money'
 import { listPeriods, type Period, type PeriodKind } from './periods'
 import { RELIABLE_PACE_DAYS, forecastGoals, simulate } from './projection'
-import type { ISODate, Workspace, Settings } from './types'
+import { KIND_LABEL, accountNames, firmTotals, moneyDelta, propRoadmap, propSummary, propTotals } from './propFirms'
+import type { ISODate, PropFirms, Settings, Workspace } from './types'
 
 export interface ReportTable {
   title?: string
@@ -33,6 +34,120 @@ export interface Report {
   sections: ReportSection[]
 }
 
+const METRIC_TEXT = {
+  capital: 'funded capital',
+  collected: 'collected',
+  net: 'net profit',
+}
+
+function propSection(book: PropFirms, today: ISODate): ReportSection {
+  const summary = propSummary(book)
+  const names = accountNames(book.accounts)
+  const { invested, collected, net } = summary
+  const title = (text: string) => text[0]!.toUpperCase() + text.slice(1)
+  return {
+    title: 'Prop firms',
+    newPage: true,
+    intro: 'Separate from your own account. Estimated dates continue your average so far: theoretical, not guaranteed.',
+    tables: [
+      {
+        rows: [
+          ['Invested', usd(invested)],
+          ['Collected', `${usd(collected)} (${shareOf(collected, invested)} of invested)`],
+          ['Net result', `${signedUsd(net)} (${changeOf(net, invested)})`],
+          ['Funded now', `${plural(summary.funded.length, 'account')}, ${usd(summary.fundedCapital)}`],
+          ['In evaluation', plural(summary.evaluating.length, 'account')],
+          ...(summary.decided
+            ? [['Evaluations passed', `${summary.passed} of ${summary.decided} (${shareOf(summary.passed, summary.decided, 0)})`]]
+            : []),
+        ],
+      },
+      ...(book.steps.length
+        ? [
+            {
+              title: 'Roadmap',
+              head: ['Step', 'Goal', 'Now', 'Progress', 'Goal date', 'Reached or estimated'],
+              text: [1],
+              rows: propRoadmap(book, today).map(({ step, current, pct, reachedOn, estimate }) => {
+                const show = (value: number) => (step.metric === 'funded' ? String(value) : usd(value))
+                const manual = step.metric === 'manual'
+                return [
+                  step.title,
+                  step.metric === 'manual'
+                    ? 'Marked by hand'
+                    : step.metric === 'funded'
+                      ? plural(step.target, 'funded account')
+                      : `${show(step.target)} ${METRIC_TEXT[step.metric]}`,
+                  manual ? '-' : show(current),
+                  percent(pct, 0),
+                  step.dueOn ? mediumDate(step.dueOn) : '-',
+                  reachedOn ? `Reached ${mediumDate(reachedOn)}` : estimate ? `Est. ${mediumDate(estimate)}` : '-',
+                ]
+              }),
+            },
+          ]
+        : []),
+      ...(book.accounts.length
+        ? [
+            {
+              title: 'Accounts',
+              head: ['Account', 'Status', 'Started', 'Funded', 'Ended', 'Result', 'Result %', 'Target', 'Max loss', 'Invested', 'Collected'],
+              text: [1],
+              rows: book.accounts.map((account) => {
+                const own = propTotals(book.money.filter((item) => item.accountId === account.id))
+                const date = (value: ISODate | null) => (value ? mediumDate(value) : '-')
+                return [
+                  names.get(account.id)!,
+                  title(account.status),
+                  date(account.startedOn),
+                  date(account.fundedOn),
+                  date(account.endedOn),
+                  signedUsd(account.result),
+                  changeOf(account.result, account.size),
+                  account.profitTarget ? usd(account.profitTarget) : '-',
+                  account.maxLoss ? usd(-account.maxLoss) : '-',
+                  usd(own.invested),
+                  usd(own.collected),
+                ]
+              }),
+            },
+            {
+              title: 'By firm',
+              head: ['Firm', 'Accounts', 'Funded', 'Invested', 'Collected', 'Net', 'Net %'],
+              rows: firmTotals(book).map((row) => [
+                row.firm,
+                String(row.accounts),
+                String(row.funded),
+                usd(row.invested),
+                usd(row.collected),
+                signedUsd(row.net),
+                changeOf(row.net, row.invested),
+              ]),
+            },
+          ]
+        : []),
+      ...(book.money.length
+        ? [
+            {
+              title: 'Costs and payouts',
+              head: ['Date', 'Type', 'Account', 'Amount', 'Note'],
+              text: [1, 2, 4],
+              rows: book.money
+                .toSorted((a, b) => a.date.localeCompare(b.date))
+                .map((item) => [
+                  mediumDate(item.date),
+                  KIND_LABEL[item.kind],
+                  item.accountId ? names.get(item.accountId)! : '-',
+                  signedUsd(moneyDelta(item)),
+                  item.note,
+                ]),
+            },
+          ]
+        : []),
+    ],
+  }
+}
+
 const money = (value: number) => usd(cents(value))
 
 /** Everything the app knows about the account, laid out for paper. */
@@ -45,6 +160,7 @@ export function buildReport(
   printedOn: ISODate = today,
 ): Report {
   const { settings } = ledger
+  const book = workspace.propFirms
   const session = currentSession(ledger, today)
   const progress = capitalProgress(ledger)
   const forecast = forecastGoals(ledger, session, today)
@@ -289,6 +405,7 @@ export function buildReport(
           ...changes,
         ],
       },
+      ...(book.accounts.length || book.money.length || book.steps.length ? [propSection(book, printedOn)] : []),
       compoundSection(settings, progress.milestones.map((item) => item.amount)),
     ],
   }

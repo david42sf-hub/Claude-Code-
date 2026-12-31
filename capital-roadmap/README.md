@@ -38,10 +38,11 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Goal dates** continue your recorded win rate, average win and loss (as % of target and limit) and actual withdrawal share. Dates follow the calendar of the day by day plan, or your real frequency if it is lower after four weeks. Under 20 recorded days they are marked as an early estimate.
 - **Start date** (optional, Settings) is where the plan begins. Earlier results stay saved but are not counted, and until the first trading day arrives the app shows that day's target.
 - **Compound** is a theoretical table for 2027, separate from the account and its levels. Capital, daily gain, reinvested share and start date can be edited; the original is $20,000 growing 2% a day with 95% reinvested. Its daily target is shown beside the account's own, for reference only. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
+- **Prop Firms** is separate from the account: nothing in it moves the balance, levels or targets. Invested is every cost you paid, collected is every payout received, and net is the difference. An account's own result is money inside the firm and is not counted. Roadmap steps are written by the trader and stay reached once met; a funded account stops counting the day it ends. Estimated dates continue the average since the first cost or payout, from 2 payouts and 14 days on. Formulas are in `src/domain/propFirms.ts`.
 
 ## Data
 
-**Download PDF** (sidebar and Settings) creates a printable report with everything: summary, milestone dates, daily, weekly and monthly results, settings and the Compound table. `src/domain/report.ts` decides the contents and `src/lib/reportPdf.ts` lays them out.
+**Download PDF** (sidebar and Settings) creates a printable report with everything: summary, milestone dates, daily, weekly and monthly results, settings, prop firms and the Compound table. `src/domain/report.ts` decides the contents and `src/lib/reportPdf.ts` lays them out.
 
 Records are saved in the browser's LocalStorage. They stay in that browser: use **Settings → Download backup** regularly. Demo data lives in a separate slot and never mixes with real records.
 

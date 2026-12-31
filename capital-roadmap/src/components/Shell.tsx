@@ -3,6 +3,7 @@ import {
   CalendarRange,
   ChartNoAxesCombined,
   Gauge,
+  Landmark,
   Layers,
   Menu,
   Pencil,
@@ -31,6 +32,7 @@ const NAV: { route: Route; label: string; icon: typeof Gauge }[] = [
   { route: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined },
   { route: 'projections', label: 'Projections', icon: TrendingUp },
   { route: 'compound', label: 'Compound', icon: Layers },
+  { route: 'propfirms', label: 'Prop Firms', icon: Landmark },
   { route: 'preferences', label: 'Settings', icon: Settings2 },
 ]
 

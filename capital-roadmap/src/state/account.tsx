@@ -15,7 +15,7 @@ import { emptyWorkspace } from '../domain/defaults'
 import { createDemoWorkspace } from '../domain/demo'
 import { buildLedger, currentSession, type Ledger, type Session } from '../domain/ledger'
 import { cents } from '../domain/money'
-import type { DailyRecord, ISODate, Settings, Workspace } from '../domain/types'
+import type { DailyRecord, ISODate, PropFirms, Settings, Workspace } from '../domain/types'
 
 export interface Account {
   workspace: Workspace
@@ -37,6 +37,7 @@ export interface Account {
   setCurrentBalance(balance: number): void
   deleteAdjustment(id: string): void
   setManualLevel(levelId: number | null): void
+  savePropFirms(propFirms: PropFirms): void
   replaceWorkspace(workspace: Workspace): void
   resetAccount(): void
   loadDemo(): void
@@ -210,6 +211,7 @@ export function AccountProvider({
         const kept = workspace.levelOverrides.filter((item) => item.from < from)
         commit({ ...workspace, levelOverrides: [...kept, { from, levelId }] })
       },
+      savePropFirms: (propFirms) => commit({ ...workspace, propFirms }),
       replaceWorkspace: commit,
       resetAccount: () => commit(emptyWorkspace()),
       loadDemo() {

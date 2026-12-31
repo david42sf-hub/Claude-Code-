@@ -9,6 +9,7 @@ export const ROUTES = [
   'analytics',
   'projections',
   'compound',
+  'propfirms',
   'preferences',
 ] as const
 export type Route = (typeof ROUTES)[number]

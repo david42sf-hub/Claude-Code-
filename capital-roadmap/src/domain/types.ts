@@ -67,11 +67,66 @@ export interface LevelOverride {
   levelId: number | null
 }
 
+export type PropStatus = 'evaluation' | 'funded' | 'failed' | 'closed'
+
+/** An account at a prop firm. Its size and result belong to the firm, never to the trader's balance. */
+export interface PropAccount {
+  id: string
+  firm: string
+  size: number
+  status: PropStatus
+  startedOn: ISODate
+  /** The day it became funded, kept if it is lost later. */
+  fundedOn: ISODate | null
+  /** The day it failed or was closed. */
+  endedOn: ISODate | null
+  /** Result on the account so far, as the firm shows it. */
+  result: number
+  profitTarget: number | null
+  maxLoss: number | null
+  note: string
+}
+
+export type PropMoneyKind = 'evaluation' | 'activation' | 'reset' | 'subscription' | 'other' | 'payout'
+
+/** Real money: what the trader paid, or a payout received. The amount is always positive. */
+export interface PropMoney {
+  id: string
+  date: ISODate
+  /** null for costs that belong to no single account. */
+  accountId: string | null
+  kind: PropMoneyKind
+  amount: number
+  note: string
+}
+
+export type PropMetric = 'funded' | 'capital' | 'collected' | 'net' | 'manual'
+
+/** One step of the trader's own prop firm roadmap, in the order they set. */
+export interface PropStep {
+  id: string
+  title: string
+  metric: PropMetric
+  /** Accounts or dollars; unused for manual steps. */
+  target: number
+  dueOn: ISODate | null
+  /** Manual steps only. */
+  doneOn: ISODate | null
+}
+
+export interface PropFirms {
+  accounts: PropAccount[]
+  money: PropMoney[]
+  steps: PropStep[]
+}
+
 export interface Workspace {
   settings: Settings
   records: DailyRecord[]
   adjustments: BalanceAdjustment[]
   levelOverrides: LevelOverride[]
+  /** Separate from the account: nothing here moves its balance, levels or targets. */
+  propFirms: PropFirms
 }
 
 export interface DayTargets {

@@ -2,7 +2,8 @@ import { addDays, weekday } from './dates'
 import { emptyWorkspace } from './defaults'
 import { buildLedger, currentSession } from './ledger'
 import { cents } from './money'
-import type { ISODate, Workspace } from './types'
+import { EXAMPLE_STEPS } from './propFirms'
+import type { ISODate, PropAccount, PropFirms, PropMoney, PropMoneyKind, Workspace } from './types'
 
 /** Small deterministic generator, so the demo looks the same every time. */
 function random(seed: number): () => number {
@@ -45,5 +46,38 @@ export function createDemoWorkspace(today: ISODate): Workspace {
       note: '',
     })
   }
+  workspace.propFirms = demoPropFirms(today)
   return workspace
+}
+
+/** Fictitious firms and amounts, with dates counted back from today. */
+function demoPropFirms(today: ISODate): PropFirms {
+  const ago = (days: number) => addDays(today, -days)
+  const account = (id: string, firm: string, size: number, rest: Partial<PropAccount>): PropAccount => ({
+    id, firm, size, status: 'evaluation', startedOn: today, fundedOn: null, endedOn: null, result: 0,
+    profitTarget: size * 0.06, maxLoss: size * 0.05, note: '', ...rest,
+  })
+  const money = (days: number, accountId: string | null, kind: PropMoneyKind, amount: number, note = ''): PropMoney => ({
+    id: `demo-money-${days}-${accountId}-${kind}`, date: ago(days), accountId, kind, amount, note,
+  })
+  return {
+    accounts: [
+      account('demo-a', 'Demo Firm A', 50_000, { status: 'failed', startedOn: ago(112), endedOn: ago(101), result: -2_500 }),
+      account('demo-b', 'Demo Firm A', 50_000, { status: 'funded', startedOn: ago(98), fundedOn: ago(84), result: 1_900 }),
+      account('demo-c', 'Demo Firm B', 100_000, { status: 'funded', startedOn: ago(70), fundedOn: ago(45), result: 3_250 }),
+      account('demo-d', 'Demo Firm B', 100_000, { startedOn: ago(12), result: 2_400 }),
+    ],
+    money: [
+      money(112, 'demo-a', 'evaluation', 165),
+      money(98, 'demo-b', 'evaluation', 165),
+      money(84, 'demo-b', 'activation', 130),
+      money(70, 'demo-c', 'evaluation', 290),
+      money(60, null, 'other', 45, 'Platform data'),
+      money(52, 'demo-b', 'payout', 1_200),
+      money(24, 'demo-c', 'payout', 1_850),
+      money(12, 'demo-d', 'evaluation', 290),
+      money(6, 'demo-b', 'payout', 1_400),
+    ],
+    steps: EXAMPLE_STEPS.map((step, index) => ({ ...step, id: `demo-step-${index}` })),
+  }
 }

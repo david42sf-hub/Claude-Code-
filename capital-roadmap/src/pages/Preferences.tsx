@@ -361,7 +361,7 @@ function DataManagement() {
   const actions: { title: string; text: string; buttons: ReactNode }[] = [
     {
       title: 'Printable report (PDF)',
-      text: 'Everything in the app on paper: balance, milestone dates, daily, weekly and monthly results, settings and the Compound table.',
+      text: 'Everything in the app on paper: balance, milestone dates, daily, weekly and monthly results, settings, prop firms and the Compound table.',
       buttons: <ReportButton />,
     },
     {
@@ -383,7 +383,7 @@ function DataManagement() {
     },
     {
       title: 'Full backup',
-      text: 'Everything: results, settings, adjustments and level choices. Restoring replaces the current account.',
+      text: 'Everything: results, settings, adjustments, level choices and prop firms. Restoring replaces all of it.',
       buttons: (
         <>
           <Button onClick={() => save(`${prefix}-backup-${today}.json`, serializeBackup(workspace, isDemo))}>
@@ -425,7 +425,7 @@ function DataManagement() {
       : [
           {
             title: 'Start over',
-            text: 'Deletes every result, adjustment and setting of this account. Download a backup first.',
+            text: 'Deletes every result, adjustment, setting and prop firm record. Download a backup first.',
             buttons: (
               <Button variant="danger" onClick={() => setConfirm('reset')}>
                 Clear account
@@ -476,7 +476,7 @@ function DataManagement() {
           onClose={() => setRestore(null)}
         >
           It contains {plural(restore.records.length, 'recorded day')} and replaces the{' '}
-          {plural(workspace.records.length, 'day')} and settings you have now.
+          {plural(workspace.records.length, 'day')}, settings and prop firms you have now.
         </ConfirmDialog>
       )}
       {confirm === 'reset' && (
@@ -489,8 +489,8 @@ function DataManagement() {
           }}
           onClose={() => setConfirm(null)}
         >
-          {plural(workspace.records.length, 'recorded day')}, your adjustments and your settings are
-          deleted. This cannot be undone without a backup.
+          {plural(workspace.records.length, 'recorded day')}, your adjustments, settings and prop firm
+          records are deleted. This cannot be undone without a backup.
         </ConfirmDialog>
       )}
       {confirm === 'demo' && (

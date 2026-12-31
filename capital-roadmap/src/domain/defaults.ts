@@ -1,4 +1,5 @@
 import { COMPOUND_2027 } from './compound'
+import { emptyPropFirms } from './propFirms'
 import type { CompoundSettings, Settings, Workspace } from './types'
 
 export const DEFAULT_COMPOUND: CompoundSettings = {
@@ -33,5 +34,6 @@ export function emptyWorkspace(): Workspace {
     records: [],
     adjustments: [],
     levelOverrides: [],
+    propFirms: emptyPropFirms(),
   }
 }
