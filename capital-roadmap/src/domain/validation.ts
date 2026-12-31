@@ -3,6 +3,7 @@ import { cents } from './money'
 import type {
   BalanceAdjustment,
   DailyRecord,
+  ISODate,
   LevelConfig,
   LevelOverride,
   Settings,
@@ -34,6 +35,8 @@ export function validateSettings(settings: Settings): SettingsErrors {
     if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > max)
       errors[key] = `Enter a whole number from 1 to ${max}.`
   }
+  if (settings.startDate !== null && !isISODate(settings.startDate))
+    errors.startDate = 'Enter a valid date.'
   positive('startingBalance')
   positive('profitPerTradePerMini')
   positive('lossMultiplier')
@@ -74,6 +77,8 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
     }
   })
   const settings: Settings = {
+    // Data saved before this field existed has no start date.
+    startDate: (input.startDate ?? null) as ISODate | null,
     startingBalance: input.startingBalance as number,
     profitPerTradePerMini: input.profitPerTradePerMini as number,
     withdrawalPct: input.withdrawalPct as number,

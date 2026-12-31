@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { AccountRepository, Slot } from '../data/repository'
 import { addDays, today as readToday } from '../domain/dates'
+import { planToday } from '../domain/dayPlan'
 import { emptyWorkspace } from '../domain/defaults'
 import { createDemoWorkspace } from '../domain/demo'
 import { buildLedger, currentSession, type Ledger, type Session } from '../domain/ledger'
@@ -20,7 +21,9 @@ export interface Account {
   workspace: Workspace
   ledger: Ledger
   session: Session
+  /** The day the plan is on: later than the calendar day while the plan has not started. */
   today: ISODate
+  calendarDay: ISODate
   isDemo: boolean
   /** Set when the last change could not be written to storage. */
   saveError: string | null
@@ -100,7 +103,7 @@ export function AccountProvider({
 }: ProviderProps) {
   const [status, setStatus] = useState<Status>({ kind: 'loading' })
   const [saveError, setSaveError] = useState<string | null>(null)
-  const today = useToday()
+  const calendarDay = useToday()
 
   const reload = useCallback(async () => {
     try {
@@ -148,6 +151,7 @@ export function AccountProvider({
   const account = useMemo((): Account | null => {
     if (!workspace) return null
     const ledger = buildLedger(workspace)
+    const today = planToday(workspace.settings, calendarDay)
     const session = currentSession(ledger, today)
     const commit = (next: Workspace) => {
       setStatus({ kind: 'ready', slot, workspace: next })
@@ -161,6 +165,7 @@ export function AccountProvider({
       ledger,
       session,
       today,
+      calendarDay,
       isDemo: slot === 'demo',
       saveError,
       saveRecord(record) {
@@ -187,6 +192,9 @@ export function AccountProvider({
       setCurrentBalance(balance) {
         const amount = cents(balance - ledger.balance)
         if (amount === 0) return
+        // Before anything counts, this is the capital the account starts with.
+        if (ledger.timeline.length === 0)
+          return commit({ ...workspace, settings: { ...workspace.settings, startingBalance: cents(balance) } })
         const adjustment = { id: newId(), date: today, amount, note: 'Balance set manually' }
         commit({ ...workspace, adjustments: [...workspace.adjustments, adjustment] })
       },
@@ -205,7 +213,7 @@ export function AccountProvider({
       replaceWorkspace: commit,
       resetAccount: () => commit(emptyWorkspace()),
       loadDemo() {
-        const demo = createDemoWorkspace(today)
+        const demo = createDemoWorkspace(calendarDay)
         setStatus({ kind: 'ready', slot: 'demo', workspace: demo })
         void enqueue(async () => {
           await repository.save('demo', demo)
@@ -219,7 +227,7 @@ export function AccountProvider({
         }).then(reload)
       },
     }
-  }, [workspace, slot, today, saveError, enqueue, repository, reload])
+  }, [workspace, slot, calendarDay, saveError, enqueue, repository, reload])
 
   if (status.kind === 'failed') {
     return renderFailed(status.message, () => {

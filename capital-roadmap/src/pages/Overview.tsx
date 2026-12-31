@@ -4,6 +4,7 @@ import { COLORS, TrendChart } from '../components/charts/charts'
 import { CapitalRail } from '../components/CapitalRail'
 import { useRecordDialog } from '../components/RecordDialog'
 import { RiskPanel } from '../components/RiskPanel'
+import { StartCard } from '../components/StartCard'
 import { TargetLine } from '../components/TargetCard'
 import { Amount, Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
 import { computeMetrics } from '../domain/analytics'
@@ -50,7 +51,7 @@ function YearEndCard() {
     <Card
       projection
       title={`Where ${year} could finish`}
-      subtitle={`${plural(days, 'trading day')} left, starting from today's balance`}
+      subtitle={`${plural(days, 'trading day')} left, starting from your balance`}
       action={<ProjectionBadge />}
     >
       <dl className="grid gap-5 sm:grid-cols-2">
@@ -60,7 +61,7 @@ function YearEndCard() {
           value={paced ? usdRound(paced.final.balance) : '—'}
           hint={
             pace
-              ? `${changeOf(paced!.final.balance - ledger.balance, ledger.balance)} from today. ${percent(pace.scenario.winRate, 0)} winning days, averaging ${percent(pace.scenario.winPct, 0)} of target`
+              ? `${changeOf(paced!.final.balance - ledger.balance, ledger.balance)} from now. ${percent(pace.scenario.winRate, 0)} winning days, averaging ${percent(pace.scenario.winPct, 0)} of target`
               : `Needs ${MIN_DAYS_FOR_PACE} recorded days`
           }
         />
@@ -68,7 +69,7 @@ function YearEndCard() {
           size="lg"
           label="If every day met its target"
           value={usdRound(plan.final.balance)}
-          hint={`${changeOf(plan.final.balance - ledger.balance, ledger.balance)} from today, plus ${usdRound(plan.final.withdrawals)} withdrawn`}
+          hint={`${changeOf(plan.final.balance - ledger.balance, ledger.balance)} from now, plus ${usdRound(plan.final.withdrawals)} withdrawn`}
         />
       </dl>
       <dl className="mt-5 border-t pt-1">
@@ -169,16 +170,17 @@ function GoalDateCard() {
 
 /** What to aim for and where to stop, for today or the next session once today is done. */
 function NextSession() {
-  const { ledger, session, today } = useAccount()
+  const { ledger, session, today, calendarDay } = useAccount()
   const next = planByDay(ledger, today).find((item) => item.isAhead)
   if (!next) return null
   const { targets, level, opening, date } = next
-  const isToday = date === today
+  const isToday = date === calendarDay
+  const notStarted = calendarDay < today && ledger.days.length === 0
   return (
     <div className="mt-6 rounded-md border bg-well px-4 py-4 sm:px-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 className="font-semibold">
-          {isToday ? 'Today' : session.day ? 'Next trading day' : 'No trading today. Next day'}
+          {isToday ? 'Today' : notStarted ? 'First trading day' : session.day ? 'Next trading day' : 'No trading today. Next day'}
           <span className="font-normal text-muted">, {longDate(date)}</span>
         </h2>
         <a href="#daily" className="text-sm text-muted underline underline-offset-4 hover:text-ink">
@@ -196,7 +198,7 @@ function NextSession() {
 }
 
 export function Overview() {
-  const { ledger, session, today, isDemo, loadDemo } = useAccount()
+  const { ledger, session, today, calendarDay, isDemo, loadDemo } = useAccount()
   const openRecord = useRecordDialog()
   const progress = capitalProgress(ledger)
   const { level, targets, day, nextLevel } = session
@@ -205,6 +207,7 @@ export function Overview() {
   const start = ledger.startingBalance
   const opening = day?.opening ?? ledger.balance
   const winnings = computeMetrics(ledger.days).grossProfit
+  const { startDate } = ledger.settings
   const isEmpty = ledger.days.length === 0
 
   const balanceRows = ledger.days.map((item) => ({
@@ -289,7 +292,8 @@ export function Overview() {
           level automatically.
         </Notice>
       )}
-      {isEmpty && !isDemo && (
+      {isEmpty && startDate && <StartCard startDate={startDate} />}
+      {isEmpty && !isDemo && !startDate && (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="max-w-xl">
@@ -331,7 +335,7 @@ export function Overview() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card
-          title="Today"
+          title={calendarDay < today ? 'First trading day' : 'Today'}
           subtitle={longDate(today)}
           action={
             <Button onClick={() => openRecord()} className="-my-1">

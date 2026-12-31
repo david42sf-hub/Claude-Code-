@@ -10,6 +10,9 @@ export interface LevelConfig {
 }
 
 export interface Settings {
+  /** Results and adjustments before this date are kept but not counted; null counts everything. */
+  startDate: ISODate | null
+  /** Balance on the start date, or before the first record when there is none. */
   startingBalance: number
   profitPerTradePerMini: number
   /** 0–100. The rest of the profit is reinvested. */

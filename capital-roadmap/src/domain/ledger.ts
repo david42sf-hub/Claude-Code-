@@ -65,7 +65,10 @@ export function retainedProfit(grossPnl: number, withdrawal: number): number {
 
 /** Replays the account from its starting balance. Everything shown as "actual" comes from here. */
 export function buildLedger(workspace: Workspace): Ledger {
-  const { settings, records, adjustments, levelOverrides } = workspace
+  const { settings, levelOverrides } = workspace
+  const counts = ({ date }: { date: ISODate }) => !settings.startDate || date >= settings.startDate
+  const records = workspace.records.filter(counts)
+  const adjustments = workspace.adjustments.filter(counts)
   const recordByDate = new Map(records.map((record) => [record.date, record]))
   const adjustmentByDate = new Map<ISODate, number>()
   for (const { date, amount } of adjustments) {

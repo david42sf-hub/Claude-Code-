@@ -7,6 +7,7 @@ import {
   Card,
   ConfirmDialog,
   Dialog,
+  Field,
   IconButton,
   Notice,
   PageHeader,
@@ -53,6 +54,9 @@ function TradingSystem() {
     setDraft(workspace.settings)
   }
   const errors = validateSettings(draft)
+  const earlier = draft.startDate
+    ? workspace.records.filter((record) => record.date < draft.startDate!).length
+    : 0
   const dirty = JSON.stringify(draft) !== JSON.stringify(workspace.settings)
   const set = (patch: Partial<Settings>) => {
     setSaved(false)
@@ -60,7 +64,7 @@ function TradingSystem() {
   }
   const setLevel = (index: number, patch: Partial<LevelConfig>) =>
     set({ levels: draft.levels.map((level, i) => (i === index ? { ...level, ...patch } : level)) })
-  const field = (key: Exclude<keyof Settings, 'levels'>) => ({
+  const field = (key: Exclude<keyof Settings, 'levels' | 'startDate'>) => ({
     value: draft[key],
     onChange: (value: number) => set({ [key]: value }),
     error: errors[key],
@@ -77,6 +81,21 @@ function TradingSystem() {
     <Card title="Trading system" subtitle="Targets and loss limits are calculated from these values">
       <form onSubmit={submit} noValidate>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Field
+            label="Start date (optional)"
+            error={errors.startDate}
+            hint={earlier ? `${plural(earlier, 'earlier result')} not counted` : undefined}
+          >
+            {(props) => (
+              <input
+                {...props}
+                type="date"
+                value={draft.startDate ?? ''}
+                onChange={(event) => set({ startDate: event.target.value || null })}
+                className="control"
+              />
+            )}
+          </Field>
           <NumberField label="Starting balance" prefix="$" {...field('startingBalance')} />
           <NumberField label="Profit per trade, per mini" prefix="$" {...field('profitPerTradePerMini')} />
           <NumberField label="Withdrawal" suffix="%" {...field('withdrawalPct')} />
@@ -155,7 +174,7 @@ function TradingSystem() {
           <Button disabled={!dirty} onClick={() => setDraft(workspace.settings)}>
             Discard changes
           </Button>
-          <Button variant="ghost" onClick={() => set(structuredClone(DEFAULT_SETTINGS))}>
+          <Button variant="ghost" onClick={() => set({ ...structuredClone(DEFAULT_SETTINGS), startDate: draft.startDate })}>
             <RotateCcw size={15} aria-hidden /> Load defaults
           </Button>
           <span role="status" className="text-sm text-up">
@@ -200,6 +219,8 @@ function CurrentBalance() {
       <p className={`mt-2 text-sm ${isValid ? 'text-faint' : 'text-down'}`}>
         {!isValid
           ? 'Enter an amount above zero.'
+          : ledger.timeline.length === 0
+            ? 'Nothing is recorded yet, so this sets your starting balance.'
           : difference === 0
             ? 'The difference is saved as an adjustment. It is not profit, loss or a withdrawal.'
             : `Adds an adjustment of ${signedUsd(difference)} (${changeOf(difference, ledger.balance)}), kept out of your profit figures.`}
@@ -325,7 +346,7 @@ function FileButton({
 
 function DataManagement() {
   const account = useAccount()
-  const { ledger, workspace, today, isDemo } = account
+  const { ledger, workspace, calendarDay: today, isDemo } = account
   const [message, setMessage] = useState<Message>(null)
   const [csv, setCsv] = useState<{ text: string; name: string } | null>(null)
   const [restore, setRestore] = useState<Workspace | null>(null)
@@ -497,7 +518,7 @@ function CsvDialog({
   onClose: () => void
   onDone: (message: string) => void
 }) {
-  const { ledger, today, importRecords } = useAccount()
+  const { ledger, calendarDay: today, importRecords } = useAccount()
   const [order, setOrder] = useState<SlashDateOrder>('mdy')
   const [overwrite, setOverwrite] = useState(false)
   const parsed = parseCsv(text, today, order)

@@ -24,7 +24,7 @@ const COPY = {
 }
 
 export function PeriodPage({ kind }: { kind: PeriodKind }) {
-  const { ledger, today } = useAccount()
+  const { ledger, today, calendarDay } = useAccount()
   const periods = listPeriods(ledger, kind, today)
   const [start, setStart] = useState<string | null>(null)
   const found = periods.findIndex((item) => item.start === start)
@@ -92,7 +92,7 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
             {periods.toReversed().map((item) => (
               <option key={item.start} value={item.start}>
                 {item.label}
-                {item.start <= today && today <= item.end ? ` (this ${noun})` : ''}
+                {item.start <= today && today <= item.end ? ` (${calendarDay < today ? 'first' : 'this'} ${noun})` : ''}
               </option>
             ))}
           </select>

@@ -7,7 +7,7 @@ import { Button } from './ui'
 
 /** Downloads everything in the app as one PDF, ready to print. */
 export function ReportButton({ className = '' }: { className?: string }) {
-  const { workspace, ledger, today, isDemo } = useAccount()
+  const { workspace, ledger, today, calendarDay, isDemo } = useAccount()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -16,8 +16,8 @@ export function ReportButton({ className = '' }: { className?: string }) {
     setError(null)
     try {
       const { renderReport } = await import('../lib/reportPdf')
-      const pdf = renderReport(buildReport(workspace, ledger, today, isDemo))
-      setError(await saveFile(`${isDemo ? 'DEMO-' : ''}capital-roadmap-report-${today}.pdf`, pdf))
+      const pdf = renderReport(buildReport(workspace, ledger, today, isDemo, calendarDay))
+      setError(await saveFile(`${isDemo ? 'DEMO-' : ''}capital-roadmap-report-${calendarDay}.pdf`, pdf))
     } catch (cause) {
       console.error(cause)
       setError('The report could not be created. Reload and try again.')

@@ -3,7 +3,7 @@ import { addDays, endOfMonth, weekday } from './dates'
 import { levelForSession, type Ledger, type LedgerDay } from './ledger'
 import { levelForCapital, overrideOn, targetsFor } from './levels'
 import { cents } from './money'
-import type { DayTargets, ISODate, LevelConfig } from './types'
+import type { DayTargets, ISODate, LevelConfig, Settings } from './types'
 
 const HOLIDAYS = new Set(COMPOUND_2027.holidays.map((holiday) => holiday.date))
 
@@ -17,6 +17,13 @@ export function nextTradingDay(from: ISODate, daysPerWeek: number): ISODate {
   let date = from
   while (!isTradingDay(date, daysPerWeek)) date = addDays(date, 1)
   return date
+}
+
+/** The day the plan is on: today, or its first trading day while that is still ahead. */
+export function planToday(settings: Settings, calendarDay: ISODate): ISODate {
+  if (!settings.startDate) return calendarDay
+  const first = nextTradingDay(settings.startDate, settings.tradingDaysPerWeek)
+  return first > calendarDay ? first : calendarDay
 }
 
 export interface PlanDay {

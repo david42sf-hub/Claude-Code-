@@ -18,9 +18,9 @@ export const useRecordDialog = () => useContext(RecordDialogContext)
 
 export function RecordDialogProvider({ children }: { children: ReactNode }) {
   const [date, setDate] = useState<ISODate | null>(null)
-  const { today } = useAccount()
+  const { calendarDay } = useAccount()
   return (
-    <RecordDialogContext value={(options) => setDate(options?.date ?? today)}>
+    <RecordDialogContext value={(options) => setDate(options?.date ?? calendarDay)}>
       {children}
       {date && <RecordDialog key={date} initialDate={date} onClose={() => setDate(null)} />}
     </RecordDialogContext>
@@ -30,9 +30,10 @@ export function RecordDialogProvider({ children }: { children: ReactNode }) {
 const plain = (value: number) => (value ? String(value) : '')
 
 function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose: () => void }) {
-  const { workspace, ledger, today, saveRecord } = useAccount()
+  const { workspace, calendarDay, saveRecord } = useAccount()
   const { settings } = workspace
-  const original = ledger.byDate.get(initialDate)?.record ?? null
+  const recordOn = (day: ISODate) => workspace.records.find((item) => item.date === day) ?? null
+  const original = recordOn(initialDate)
 
   const [date, setDate] = useState(initialDate)
   const [isLoss, setIsLoss] = useState((original?.grossPnl ?? 0) < 0)
@@ -58,10 +59,10 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
           ? (parseMoney(withdrawalText || '0') ?? Number.NaN)
           : planned
 
-  const clash = date !== original?.date && ledger.byDate.has(date)
+  const clash = date !== original?.date && recordOn(date) !== null
   const dateError = !date
     ? 'Enter a date.'
-    : date > today
+    : date > calendarDay
       ? 'The date is in the future.'
       : clash
         ? `${longDate(date)} already has a result.`
@@ -87,13 +88,14 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
     return buildLedger({ ...workspace, records: [...others, candidate] }).byDate.get(date) ?? null
   }, [workspace, date, pnl, withdrawal, dateError, amountError, withdrawalError])
 
+  const beforeStart = !dateError && settings.startDate !== null && date < settings.startDate
   const overdrawn = preview !== null && preview.withdrawal > 0 && preview.closing < 0
   const show = (error: string | null, touched: boolean) => (submitted || touched ? error : null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setSubmitted(true)
-    if (!preview || overdrawn || recordProblem(candidate)) return
+    if (dateError || amountError || withdrawalError || overdrawn || recordProblem(candidate)) return
     saveRecord({ ...candidate, id: original?.id ?? crypto.randomUUID() })
     onClose()
   }
@@ -106,7 +108,7 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
             <input
               {...props}
               type="date"
-              max={today}
+              max={calendarDay}
               value={date}
               onChange={(event) => setDate(event.target.value)}
               className="control"
@@ -233,6 +235,12 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
           )}
         </Field>
 
+        {beforeStart && (
+          <Notice tone="warn">
+            Your plan starts {longDate(settings.startDate!)}. This result is saved, but it is not counted
+            in the balance, totals or targets.
+          </Notice>
+        )}
         {preview && (
           <dl className="rounded-md bg-well px-4 py-2" aria-live="polite">
             <Row label="Opening balance" value={usd(preview.opening)} />

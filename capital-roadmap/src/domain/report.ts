@@ -41,6 +41,8 @@ export function buildReport(
   ledger: Ledger,
   today: ISODate,
   isDemo: boolean,
+  /** Date printed on the report; `today` may be a first trading day still ahead. */
+  printedOn: ISODate = today,
 ): Report {
   const { settings } = ledger
   const session = currentSession(ledger, today)
@@ -64,6 +66,7 @@ export function buildReport(
       {
         rows: [
           ['Current balance', pair(usd(ledger.balance), changeOf(ledger.balance - start, start))],
+          ...(settings.startDate ? [['Start date', longDate(settings.startDate)]] : []),
           ['Starting balance', usd(ledger.startingBalance)],
           ['Active level', `Level ${session.level.id}${session.isManual ? ' (set by hand)' : ''}`],
           [
@@ -245,7 +248,7 @@ export function buildReport(
 
   return {
     title: 'Trading Capital Roadmap',
-    date: mediumDate(today),
+    date: mediumDate(printedOn),
     isDemo,
     sections: [
       summary,

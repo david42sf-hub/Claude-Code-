@@ -1,6 +1,7 @@
 import type { Settings, Workspace } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
+  startDate: null,
   startingBalance: 20_000,
   profitPerTradePerMini: 400,
   withdrawalPct: 50,

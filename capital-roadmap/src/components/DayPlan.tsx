@@ -24,7 +24,7 @@ function Result({ item, today }: { item: PlanDay; today: string }) {
 
 /** Every trading day with its own target and loss limit, recorded or still ahead. */
 export function DayPlanCard() {
-  const { ledger, today } = useAccount()
+  const { ledger, today, calendarDay } = useAccount()
   const [range, setRange] = useState('next')
   const plan = useMemo(() => planByDay(ledger, today), [ledger, today])
   const months = [...new Set(plan.map((item) => startOfMonth(item.date)))]
@@ -63,7 +63,7 @@ export function DayPlanCard() {
           {
             header: 'Day',
             cell: (item) => (
-              <span className={item.date === today ? 'font-semibold text-up' : ''}>
+              <span className={item.date === calendarDay ? 'font-semibold text-up' : ''}>
                 {formatDate(item.date, { weekday: 'short', month: 'short', day: 'numeric' })}
                 <span className="block text-xs font-normal text-faint">{item.date.slice(0, 4)}</span>
               </span>
@@ -96,7 +96,7 @@ export function DayPlanCard() {
               </Amount>
             ),
           },
-          { header: 'Result', cell: (item) => <Result item={item} today={today} /> },
+          { header: 'Result', cell: (item) => <Result item={item} today={calendarDay} /> },
           {
             header: 'Balance',
             cell: ({ closing, isAhead }) =>
