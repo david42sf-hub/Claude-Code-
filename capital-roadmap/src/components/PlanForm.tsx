@@ -5,11 +5,11 @@ import { addDays, mediumDate } from '../domain/dates'
 import { planToday } from '../domain/dayPlan'
 import { DEFAULT_SETTINGS } from '../domain/defaults'
 import { buildLedger, currentSession } from '../domain/ledger'
-import { MAX_LEVELS, MICRO, applySettings, insertLevel, targetsFor } from '../domain/levels'
+import { MAX_LEVELS, MICRO, applySettings, insertLevel, sharedReinvestPct, targetsFor, withReinvestPct, withdrawalPct } from '../domain/levels'
 import { cents } from '../domain/money'
 import type { ISODate, LevelConfig, PlanStart, Settings, Workspace } from '../domain/types'
 import { validateSettings } from '../domain/validation'
-import { plural, shareOf, usd, usdRound } from '../lib/format'
+import { percent, plural, shareOf, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
 import { NumberField } from './NumberField'
 import { UnitField } from './UnitField'
@@ -60,6 +60,7 @@ export function PlanForm({ onDone }: { onDone?: () => void }) {
       ? [{ value: now, label: `From now on, with the ${usd(now.balance)} I have` }]
       : []),
   ]
+  const shared = sharedReinvestPct(draft.levels)
   const earlier = draft.startDate
     ? workspace.records.filter((record) => record.date < draft.startDate!).length
     : 0
@@ -104,7 +105,13 @@ export function PlanForm({ onDone }: { onDone?: () => void }) {
           </Field>
           <NumberField label="Starting balance" prefix="$" {...field('startingBalance')} />
           <NumberField label="Profit per trade, per mini" prefix="$" {...field('profitPerTradePerMini')} hint={Number.isFinite(draft.profitPerTradePerMini) ? `One micro is a tenth: ${usd(cents(draft.profitPerTradePerMini * MICRO))}` : undefined} />
-          <NumberField label="Withdrawal" suffix="%" {...field('withdrawalPct')} />
+          <NumberField
+            label="Reinvested, all levels"
+            suffix="%"
+            value={shared ?? Number.NaN}
+            onChange={(reinvestPct) => set({ levels: withReinvestPct(draft.levels, reinvestPct) })}
+            hint={shared === null ? 'Different in each level' : 'Sets every level at once'}
+          />
           <NumberField label="Daily loss multiplier" suffix="×" {...field('lossMultiplier')} />
           <NumberField label="Trading days a week" suffix="days" {...field('tradingDaysPerWeek')} />
           {!onDone && (
@@ -175,6 +182,14 @@ export function PlanForm({ onDone }: { onDone?: () => void }) {
                     />
                   </div>
                   <UnitField value={level.unit} onChange={(unit) => setLevel(index, { unit })} />
+                  <NumberField
+                    label="Reinvested"
+                    suffix="%"
+                    value={level.reinvestPct}
+                    onChange={(reinvestPct) => setLevel(index, { reinvestPct })}
+                    error={errors[`levels.${index}.reinvestPct`]}
+                    hint={Number.isFinite(level.reinvestPct) ? `You withdraw ${percent(withdrawalPct(level))}` : undefined}
+                  />
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-sm">
                   {[
@@ -202,10 +217,10 @@ export function PlanForm({ onDone }: { onDone?: () => void }) {
         <AddLevel levels={draft.levels} finalGoal={draft.finalGoal} onAdd={(levels) => set({ levels })} />
 
         <p className="mt-4 text-sm text-faint">
-          Percentages are of each level's threshold. Saving recalculates targets, levels and limits for all recorded days. Recorded results and
+          Percentages beside amounts are of each level's threshold. Saving recalculates targets, levels and limits for all recorded days. Recorded results and
           withdrawals never change.
-          {draft.withdrawalPct === 100 &&
-            ' Withdrawing 100% leaves no reinvestment, so the daily loss limit becomes $0.'}
+          {' '}The max loss is the reinvestment times the multiplier, so reinvesting more raises it too
+          {draft.levels.some((level) => level.reinvestPct === 0) && ', and reinvesting 0% makes it $0'}.
         </p>
         <PlanPreview
           current={workspace}

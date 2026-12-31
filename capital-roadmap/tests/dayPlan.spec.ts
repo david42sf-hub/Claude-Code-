@@ -1,3 +1,4 @@
+import { withReinvestPct } from '../src/domain/levels'
 import { describe, expect, it } from 'vitest'
 import { isTradingDay, planByDay } from '../src/domain/dayPlan'
 import { buildLedger, currentSession } from '../src/domain/ledger'
@@ -50,7 +51,7 @@ describe('day by day plan', () => {
     const manual = planOf({ ...withRecords(), levelOverrides: [{ from: '2026-03-03', levelId: 3 }] }, '2026-03-02')
     expect(manual.slice(0, 3).map((item) => item.level.id)).toEqual([1, 3, 3])
     const base = withRecords()
-    const stuck = planOf({ ...base, settings: { ...base.settings, withdrawalPct: 100 } }, '2026-03-02')
+    const stuck = planOf({ ...base, settings: { ...base.settings, levels: withReinvestPct(base.settings.levels, 0) } }, '2026-03-02')
     expect(stuck).toHaveLength(260)
     expect(stuck[0]).toMatchObject({ date: '2026-03-02', isAhead: true })
   })

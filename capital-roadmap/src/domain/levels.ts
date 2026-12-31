@@ -1,7 +1,7 @@
 import { cents } from './money'
 import type { DayTargets, ISODate, LevelConfig, LevelOverride, Settings, Workspace } from './types'
 
-type TargetInputs = Pick<Settings, 'profitPerTradePerMini' | 'withdrawalPct' | 'lossMultiplier'>
+type TargetInputs = Pick<Settings, 'profitPerTradePerMini' | 'lossMultiplier'>
 
 /** A micro contract is a tenth of a mini. */
 export const MICRO = 0.1
@@ -10,10 +10,21 @@ export const MICRO = 0.1
 export const profitPerTrade = (level: LevelConfig, settings: Pick<Settings, 'profitPerTradePerMini'>) =>
   cents(level.minis * settings.profitPerTradePerMini * (level.unit === 'micro' ? MICRO : 1))
 
-/** Every daily parameter of a level follows from trades, contracts and three settings. */
+/** What a level does not reinvest, 0–100. Rounded only to hide floating point noise. */
+export const withdrawalPct = (level: Pick<LevelConfig, 'reinvestPct'>) =>
+  Number((100 - level.reinvestPct).toFixed(6))
+
+/** The share every level reinvests, or null when they differ. */
+export const sharedReinvestPct = (levels: readonly LevelConfig[]): number | null =>
+  levels.every((level) => Object.is(level.reinvestPct, levels[0]!.reinvestPct)) ? levels[0]!.reinvestPct : null
+
+export const withReinvestPct = (levels: readonly LevelConfig[], reinvestPct: number): LevelConfig[] =>
+  levels.map((level) => ({ ...level, reinvestPct }))
+
+/** Every daily parameter of a level follows from trades, contracts, its reinvested share and two settings. */
 export function targetsFor(level: LevelConfig, settings: TargetInputs): DayTargets {
   const grossProfit = cents(level.tradesPerDay * profitPerTrade(level, settings))
-  const withdrawal = cents((grossProfit * settings.withdrawalPct) / 100)
+  const withdrawal = cents((grossProfit * withdrawalPct(level)) / 100)
   const reinvestment = cents(grossProfit - withdrawal)
   return {
     grossProfit,

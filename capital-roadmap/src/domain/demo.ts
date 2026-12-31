@@ -1,7 +1,7 @@
 import { addDays, weekday } from './dates'
 import { emptyWorkspace } from './defaults'
 import { buildLedger, currentSession } from './ledger'
-import { profitPerTrade } from './levels'
+import { profitPerTrade, withdrawalPct } from './levels'
 import { cents } from './money'
 import { EXAMPLE_STEPS } from './propFirms'
 import type { ISODate, PropAccount, PropFirms, PropMoney, PropMoneyKind, Workspace } from './types'
@@ -36,7 +36,7 @@ export function createDemoWorkspace(today: ISODate): Workspace {
       grossPnl += next() < 0.66 ? perTrade * (0.8 + next() * 0.25) : -perTrade * (0.7 + next() * 0.3)
     }
     grossPnl = Math.max(-targets.maxLoss, Math.round(grossPnl / 5) * 5)
-    const planned = grossPnl > 0 ? (grossPnl * workspace.settings.withdrawalPct) / 100 : 0
+    const planned = grossPnl > 0 ? (grossPnl * withdrawalPct(level)) / 100 : 0
     // Some days withdraw a little less than planned, as real accounts do.
     const withdrawal = next() < 0.15 ? Math.floor((planned * 0.6) / 50) * 50 : planned
     workspace.records.push({

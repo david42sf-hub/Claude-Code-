@@ -11,6 +11,8 @@ export interface LevelConfig {
   /** Contracts per trade, of the kind in `unit`. Named before micros existed; saved data uses it. */
   minis: number
   unit: ContractUnit
+  /** 0–100: share of each gain that stays in the account. The rest is withdrawn. */
+  reinvestPct: number
 }
 
 /** What the trader can change in the compound table. */
@@ -38,8 +40,6 @@ export interface Settings {
   /** The plan that results are measured against; null counts it from the first day. */
   planStart: PlanStart | null
   profitPerTradePerMini: number
-  /** 0–100. The rest of the profit is reinvested. */
-  withdrawalPct: number
   /** Maximum daily loss = daily reinvestment target × this. */
   lossMultiplier: number
   tradingDaysPerWeek: number

@@ -2,7 +2,7 @@ import { computeMetrics } from './analytics'
 import { addDays, daysBetween, endOfYear, startOfYear, weekday } from './dates'
 import { nextTradingDay } from './dayPlan'
 import type { Ledger, Session } from './ledger'
-import { levelForCapital, targetsFor } from './levels'
+import { levelForCapital, targetsFor, withdrawalPct } from './levels'
 import { cents, clamp } from './money'
 import type { ISODate, LevelConfig, Settings } from './types'
 
@@ -26,6 +26,8 @@ export interface SimulationInput {
   pinnedLevel?: LevelConfig | null
   days: number
   scenario?: Scenario
+  /** Share of each gain actually withdrawn, instead of what each level plans. */
+  withdrawnPct?: number | null
 }
 
 export interface SimulationPoint {
@@ -53,7 +55,7 @@ export interface Simulation {
 export const MILESTONE_SEARCH_DAYS = 2_500
 
 export function simulate(input: SimulationInput): Simulation {
-  const { settings, startBalance, days, scenario = PLAN, pinnedLevel = null } = input
+  const { settings, startBalance, days, scenario = PLAN, pinnedLevel = null, withdrawnPct = null } = input
   const goals = [...settings.levels.map((level) => level.threshold), settings.finalGoal]
   const milestones = goals.map((amount) => ({
     amount,
@@ -86,7 +88,7 @@ export function simulate(input: SimulationInput): Simulation {
       const result = wins
         ? cents((targets.grossProfit * scenario.winPct) / 100)
         : -Math.min(balance, cents((targets.maxLoss * scenario.lossPct) / 100))
-      const withdrawal = result > 0 ? cents((result * settings.withdrawalPct) / 100) : 0
+      const withdrawal = result > 0 ? cents((result * (withdrawnPct ?? withdrawalPct(level))) / 100) : 0
       balance = cents(balance + result - withdrawal)
       profit = cents(profit + result)
       withdrawals = cents(withdrawals + withdrawal)
@@ -128,8 +130,8 @@ export const MIN_DAYS_FOR_PACE = 5
 export function paceFromHistory(
   ledger: Ledger,
   minDays = MIN_DAYS_FOR_PACE,
-): { scenario: Scenario; withdrawalPct: number; days: number } | null {
-  const { days, settings } = ledger
+): { scenario: Scenario; withdrawnPct: number | null; days: number } | null {
+  const { days } = ledger
   if (days.length < Math.max(1, minDays)) return null
   const metrics = computeMetrics(days)
   const average = (values: number[]) =>
@@ -144,9 +146,10 @@ export function paceFromHistory(
       winPct: average(wins.map((day) => share(day.grossPnl, day.targets.grossProfit))),
       lossPct: average(others.map((day) => share(day.loss, day.targets.maxLoss))),
     },
-    withdrawalPct: metrics.grossProfit
+    // Without a gain yet, each level's own plan applies.
+    withdrawnPct: metrics.grossProfit
       ? clamp((metrics.withdrawals / metrics.grossProfit) * 100, 0, 100)
-      : settings.withdrawalPct,
+      : null,
   }
 }
 
@@ -198,7 +201,7 @@ export interface Goal {
 export interface GoalForecast {
   /** Recorded days behind the pace; 0 when there are none yet. */
   days: number
-  pace: { scenario: Scenario; withdrawalPct: number } | null
+  pace: { scenario: Scenario; withdrawnPct: number | null } | null
   /** One entry per milestone not reached yet, the final goal last. */
   goals: Goal[]
 }
@@ -221,7 +224,8 @@ export function forecastGoals(ledger: Ledger, session: Session, today: ISODate):
     pace &&
     simulate({
       ...base,
-      settings: { ...settings, withdrawalPct: pace.withdrawalPct },
+      settings,
+      withdrawnPct: pace.withdrawnPct,
       scenario: pace.scenario,
     })
   // Dates come from the same calendar as the day-by-day list, so both always agree. Only a

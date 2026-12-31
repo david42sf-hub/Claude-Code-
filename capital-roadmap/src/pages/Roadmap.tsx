@@ -4,7 +4,7 @@ import { EditPlanButton } from '../components/PlanForm'
 import { Amount, Badge, Card, PageHeader, Row, Stat } from '../components/ui'
 import { mediumDate } from '../domain/dates'
 import { capitalProgress, type Milestone } from '../domain/ledger'
-import { targetsFor } from '../domain/levels'
+import { targetsFor, withdrawalPct } from '../domain/levels'
 import { percentOf, clamp } from '../domain/money'
 import { forecastGoals, type Goal } from '../domain/projection'
 import { changeOf, percent, plural, roughTime, shareOf, sizeOf, usd } from '../lib/format'
@@ -176,8 +176,8 @@ export function Roadmap() {
                       <Row label="Trades a day" value={level.tradesPerDay} />
                       <Row label="Size" value={sizeOf(level)} />
                       <Row label="Gross profit" value={<Amount below pct={shareOf(targets.grossProfit, amount)}>{usd(targets.grossProfit)}</Amount>} />
-                      <Row label="Withdraw" value={<Amount below pct={shareOf(targets.withdrawal, amount)}>{usd(targets.withdrawal)}</Amount>} />
-                      <Row label="Reinvest" value={<Amount below pct={shareOf(targets.reinvestment, amount)}>{usd(targets.reinvestment)}</Amount>} />
+                      <Row label={`Withdraw ${percent(withdrawalPct(level))}`} value={<Amount below pct={shareOf(targets.withdrawal, amount)}>{usd(targets.withdrawal)}</Amount>} />
+                      <Row label={`Reinvest ${percent(level.reinvestPct)}`} value={<Amount below pct={shareOf(targets.reinvestment, amount)}>{usd(targets.reinvestment)}</Amount>} />
                       <Row label="Max loss" value={<Amount below pct={shareOf(-targets.maxLoss, amount)}>{usd(-targets.maxLoss)}</Amount>} />
                     </dl>
                   ) : (

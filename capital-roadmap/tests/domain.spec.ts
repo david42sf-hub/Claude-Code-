@@ -298,7 +298,7 @@ describe('projection', () => {
       withRecords(...dates.map((d, i) => (i === 2 ? record(d, -600) : record(d, 600, 300)))),
     )
     expect(paceFromHistory(full)).toMatchObject({
-      withdrawalPct: 50,
+      withdrawnPct: 50,
       scenario: { winRate: 80, winPct: 50, lossPct: 50 },
     })
   })
@@ -390,9 +390,9 @@ describe('inputs', () => {
     expect(validateSettings(DEFAULT_SETTINGS)).toEqual({})
     const broken = structuredClone(DEFAULT_SETTINGS)
     broken.levels[1]!.threshold = 20_000
-    broken.withdrawalPct = 120
+    broken.levels[2]!.reinvestPct = 120
     broken.finalGoal = 50_000
-    expect(Object.keys(validateSettings(broken)).sort()).toEqual(['finalGoal', 'levels.1.threshold', 'withdrawalPct'])
+    expect(Object.keys(validateSettings(broken)).sort()).toEqual(['finalGoal', 'levels.1.threshold', 'levels.2.reinvestPct'])
   })
   it('rejects damaged workspaces', () => {
     const workspace = withRecords(record('2026-03-02', -100, 50))

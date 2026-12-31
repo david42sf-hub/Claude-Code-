@@ -1,4 +1,4 @@
-import { changeOf, leadText, percent, plural, resultText, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
+import { changeOf, leadText, percent, plural, resultText, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound, withdrawnText } from '../lib/format'
 import { computeMetrics } from './analytics'
 import { comparePaths, type Arrival } from './compare'
 import { compoundDays, compoundGoals, compoundPlan, compoundTotals, groupCompound, type CompoundRow } from './compound'
@@ -271,7 +271,7 @@ export function buildReport(
       },
       {
         title: 'Daily parameters of each level (% of its threshold)',
-        head: ['Level', 'From', 'Trades', 'Size', 'Gross profit', 'Withdraw', 'Reinvest', 'Max loss'],
+        head: ['Level', 'From', 'Trades', 'Size', 'Gross profit', 'Reinvested', 'Withdraw', 'Reinvest', 'Max loss'],
         rows: settings.levels.map((level) => {
           const targets = targetsFor(level, settings)
           return [
@@ -280,6 +280,7 @@ export function buildReport(
             String(level.tradesPerDay),
             sizeOf(level),
             pair(usd(targets.grossProfit), shareOf(targets.grossProfit, level.threshold)),
+            percent(level.reinvestPct),
             pair(usd(targets.withdrawal), shareOf(targets.withdrawal, level.threshold)),
             pair(usd(targets.reinvestment), shareOf(targets.reinvestment, level.threshold)),
             pair(usd(-targets.maxLoss), shareOf(-targets.maxLoss, level.threshold)),
@@ -420,7 +421,7 @@ export function buildReport(
             rows: [
               ['Profit per trade, per mini', usd(settings.profitPerTradePerMini)],
               ['Profit per trade, per micro', usd(cents(settings.profitPerTradePerMini * MICRO))],
-              ['Withdrawal', percent(settings.withdrawalPct)],
+              ['Withdrawal', withdrawnText(settings.levels)],
               ['Maximum daily loss', `Reinvestment target x ${settings.lossMultiplier}`],
               [
                 'Trading days a week / month / year',

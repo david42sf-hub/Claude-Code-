@@ -78,8 +78,6 @@ export function validateSettings(settings: Settings): SettingsErrors {
   wholeWithin('tradingDaysPerWeek', 7)
   wholeWithin('tradingDaysPerMonth', 31)
   wholeWithin('tradingDaysPerYear', 366)
-  if (!isAmount(settings.withdrawalPct) || settings.withdrawalPct < 0 || settings.withdrawalPct > 100)
-    errors.withdrawalPct = 'Enter a percentage from 0 to 100.'
 
   if (settings.levels.length > MAX_LEVELS) errors.levels = `Use up to ${MAX_LEVELS} levels.`
   settings.levels.forEach((level, index) => {
@@ -91,6 +89,8 @@ export function validateSettings(settings: Settings): SettingsErrors {
     for (const field of ['tradesPerDay', 'minis'] as const)
       if (!Number.isInteger(level[field]) || level[field] < 1 || level[field] > 1000)
         errors[`levels.${index}.${field}`] = 'Enter a whole number, 1 or more.'
+    if (!isAmount(level.reinvestPct) || level.reinvestPct < 0 || level.reinvestPct > 100)
+      errors[`levels.${index}.reinvestPct`] = 'Enter a percentage from 0 to 100.'
     if (!UNITS.includes(level.unit)) errors[`levels.${index}.unit`] = 'Choose minis or micros.'
   })
   const last = settings.levels.at(-1)
@@ -115,6 +115,9 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
       minis: level.minis as number,
       // Data saved before micros existed is all in minis.
       unit: (level.unit ?? 'mini') as ContractUnit,
+      // Data saved before each level had its own share has one withdrawal for all of them.
+      reinvestPct: (level.reinvestPct ??
+        (typeof input.withdrawalPct === 'number' ? 100 - input.withdrawalPct : undefined)) as number,
     }
   })
   // Data saved before the compound table could be edited uses the original one.
@@ -127,7 +130,6 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
       ? { date: input.planStart.date as ISODate, balance: input.planStart.balance as number }
       : ((input.planStart ?? null) as null),
     profitPerTradePerMini: input.profitPerTradePerMini as number,
-    withdrawalPct: input.withdrawalPct as number,
     lossMultiplier: input.lossMultiplier as number,
     tradingDaysPerWeek: input.tradingDaysPerWeek as number,
     tradingDaysPerMonth: input.tradingDaysPerMonth as number,

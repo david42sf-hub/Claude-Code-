@@ -10,7 +10,7 @@ import {
 } from '../domain/compare'
 import { longDate, mediumDate, shortDate } from '../domain/dates'
 import { cents } from '../domain/money'
-import { changeOf, leadText, percent, plural, resultText, shareOf, usd, usdRound } from '../lib/format'
+import { changeOf, leadText, percent, plural, resultText, shareOf, usd, usdRound, withdrawnText } from '../lib/format'
 import { useAccount } from '../state/account'
 import { EditPlanButton } from './PlanForm'
 import { Legend, type Series } from './charts/ChartCard'
@@ -63,7 +63,7 @@ function When({ arrival }: { arrival: Arrival }) {
 }
 
 /** What a path is worth at the end: still in the account, taken out, and both. */
-function EndOfYear({ series, end, start, share }: { series: Series; end: PathEnd; start: number; share: number }) {
+function EndOfYear({ series, end, start, share }: { series: Series; end: PathEnd; start: number; share: string }) {
   const total = cents(end.balance + end.takenOut)
   return (
     <div className="rounded-md border bg-well px-4 pt-4 pb-3 sm:px-5">
@@ -77,7 +77,7 @@ function EndOfYear({ series, end, start, share }: { series: Series; end: PathEnd
           value={<Amount below pct={`${changeOf(end.balance - start, start)} from ${usd(start)}`}>{usdRound(end.balance)}</Amount>}
         />
         <Row
-          label={`Taken out, ${percent(share)} of each gain`}
+          label={`Taken out, ${share} of each gain`}
           value={<Amount below pct={`${shareOf(end.takenOut, start)} of the start`}>{usdRound(end.takenOut)}</Amount>}
         />
         <Row
@@ -92,7 +92,7 @@ function EndOfYear({ series, end, start, share }: { series: Series; end: PathEnd
 /** How long each level takes with the plan and with the compound, and how the account is doing. */
 export function PathComparison() {
   const { ledger, today } = useAccount()
-  const { finalGoal, compound, withdrawalPct } = ledger.settings
+  const { finalGoal, compound, levels: config } = ledger.settings
   const comparison = useMemo(() => comparePaths(ledger, today), [ledger, today])
   const { levels, points, end, latest, planFrom } = comparison
   const goal = levels.at(-1)!
@@ -206,8 +206,8 @@ export function PathComparison() {
         action={<ProjectionBadge />}
       >
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
-          {end.plan && <EndOfYear series={PLAN} end={end.plan} start={planFrom.balance} share={withdrawalPct} />}
-          <EndOfYear series={COMPOUND} end={end.compound} start={compound.startBalance} share={100 - compound.reinvestPct} />
+          {end.plan && <EndOfYear series={PLAN} end={end.plan} start={planFrom.balance} share={withdrawnText(config)} />}
+          <EndOfYear series={COMPOUND} end={end.compound} start={compound.startBalance} share={percent(100 - compound.reinvestPct)} />
         </div>
         <h3 className="mb-3 font-semibold">Left in the account</h3>
         <Legend series={[PLAN, COMPOUND]} />

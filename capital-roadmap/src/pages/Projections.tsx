@@ -4,7 +4,7 @@ import { ChartCard } from '../components/charts/ChartCard'
 import { COLORS, TrendChart } from '../components/charts/charts'
 import { NumberField } from '../components/NumberField'
 import { Amount, Button, Card, DataTable, Notice, PageHeader, ProjectionBadge, Stat } from '../components/ui'
-import { targetsFor } from '../domain/levels'
+import { sharedReinvestPct, targetsFor, withdrawalPct, withReinvestPct } from '../domain/levels'
 import { paceFromHistory, simulate, type Scenario, type Simulation } from '../domain/projection'
 import type { Settings } from '../domain/types'
 import { changeOf, percent, plural, shareOf, usd, usdRound } from '../lib/format'
@@ -14,6 +14,7 @@ export interface ProjectionInputs {
   startingCapital: number
   annualDays: number
   profitPerTrade: number
+  /** One share for every level; NaN while the levels keep their own. */
   withdrawalPct: number
   daysPerWeek: number
   scenario: Scenario
@@ -33,11 +34,13 @@ export function Projections({
 }) {
   const { ledger, workspace } = useAccount()
   const { settings } = workspace
+  const shared = sharedReinvestPct(settings.levels)
+  const byLevel = shared === null && draft.withdrawalPct === undefined
   const inputs: ProjectionInputs = {
     startingCapital: settings.startingBalance,
     annualDays: settings.tradingDaysPerYear,
     profitPerTrade: settings.profitPerTradePerMini,
-    withdrawalPct: settings.withdrawalPct,
+    withdrawalPct: shared === null ? Number.NaN : withdrawalPct({ reinvestPct: shared }),
     daysPerWeek: settings.tradingDaysPerWeek,
     scenario: DEFAULT_SCENARIO,
     ...draft,
@@ -52,7 +55,7 @@ export function Projections({
     startingCapital: outside(inputs.startingCapital, 1, 1e8) && 'Enter an amount above zero.',
     annualDays: outside(inputs.annualDays, 1, 366, true) && 'Enter 1 to 366 days.',
     profitPerTrade: outside(inputs.profitPerTrade, 0.01, 1e6) && 'Enter an amount above zero.',
-    withdrawalPct: outside(inputs.withdrawalPct, 0, 100) && 'Enter 0 to 100.',
+    withdrawalPct: !byLevel && outside(inputs.withdrawalPct, 0, 100) && 'Enter 0 to 100.',
     daysPerWeek: outside(inputs.daysPerWeek, 1, 7, true) && 'Enter 1 to 7 days.',
   }
   const isValid = Object.values(errors).every((error) => !error)
@@ -61,7 +64,7 @@ export function Projections({
     ...settings,
     startingBalance: inputs.startingCapital,
     profitPerTradePerMini: inputs.profitPerTrade,
-    withdrawalPct: inputs.withdrawalPct,
+    levels: byLevel ? settings.levels : withReinvestPct(settings.levels, 100 - inputs.withdrawalPct),
     tradingDaysPerWeek: inputs.daysPerWeek,
     tradingDaysPerYear: inputs.annualDays,
   }
@@ -109,6 +112,7 @@ export function Projections({
           />
           <NumberField
             label="Withdrawal"
+            hint={byLevel ? 'Each level keeps its own' : undefined}
             suffix="%"
             value={inputs.withdrawalPct}
             onChange={(withdrawalPct) => set({ withdrawalPct })}
@@ -230,10 +234,11 @@ function Results({
       </>
     )
   }
-  const firstTargets = targetsFor(settings.levels.find((l) => l.id === plan.points[0]!.levelId)!, settings)
+  const firstLevel = settings.levels.find((l) => l.id === plan.points[0]!.levelId)!
+  const firstTargets = targetsFor(firstLevel, settings)
   const winShare = scenario.winRate / 100
   const keptPerDay =
-    winShare * firstTargets.grossProfit * (scenario.winPct / 100) * (1 - inputs.withdrawalPct / 100) -
+    winShare * firstTargets.grossProfit * (scenario.winPct / 100) * (firstLevel.reinvestPct / 100) -
     (1 - winShare) * firstTargets.maxLoss * (scenario.lossPct / 100)
 
   const compare: { label: string; pick: (sim: Simulation) => ReactNode }[] = [
@@ -331,7 +336,7 @@ function Results({
           ) : keptPerDay <= 0 ? (
             <Notice tone="warn" icon={<TriangleAlert size={17} />}>
               The account does not grow with these assumptions: after withdrawing{' '}
-              {percent(inputs.withdrawalPct)} of each winning day, it changes by{' '}
+              {percent(withdrawalPct(firstLevel))} of each winning day, it changes by{' '}
               {usdRound(keptPerDay)} on an average day at the first level.
             </Notice>
           ) : (

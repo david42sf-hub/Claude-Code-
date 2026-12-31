@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { longDate } from '../domain/dates'
-import { buildLedger } from '../domain/ledger'
+import { buildLedger, levelForSession } from '../domain/ledger'
+import { withdrawalPct } from '../domain/levels'
 import { cents, parseMoney, percentOf } from '../domain/money'
 import { riskStatus } from '../domain/risk'
 import type { DailyRecord, ISODate } from '../domain/types'
@@ -49,7 +50,12 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
   const typed = parseMoney(amount)
   const pnl = typed === null ? null : isLoss ? -Math.abs(typed) : Math.abs(typed)
   const profit = Math.max(0, pnl ?? 0)
-  const planned = cents((profit * settings.withdrawalPct) / 100)
+  // The share of the level that day was traded with, so not counting this result itself.
+  const plannedPct = useMemo(() => {
+    const others = workspace.records.filter((item) => item.id !== original?.id)
+    return withdrawalPct(levelForSession(buildLedger({ ...workspace, records: others }), date))
+  }, [workspace, original?.id, date])
+  const planned = cents((profit * plannedPct) / 100)
   const withdrawal =
     profit === 0
       ? 0
@@ -171,7 +177,7 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
             <Field
               label="Withdrawal"
               error={reinvestmentText === null ? withdrawalError : null}
-              hint={profit > 0 ? `Plan ${percent(settings.withdrawalPct)}: ${usd(planned)}` : undefined}
+              hint={profit > 0 ? `Plan ${percent(plannedPct)}: ${usd(planned)}` : undefined}
             >
               {(props) => (
                 <input

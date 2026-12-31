@@ -1,3 +1,4 @@
+import { withdrawalPct } from '../domain/levels'
 import { percentOf } from '../domain/money'
 import { mediumDate } from '../domain/dates'
 import type { LevelComparison, ResultArrival } from '../domain/compare'
@@ -85,3 +86,10 @@ export const shareOf = (part: number, whole: number, digits = 1): string =>
 /** Same, with a plus sign on gains. */
 export const changeOf = (part: number, whole: number, digits = 1): string =>
   whole > 0 ? signedPercent(percentOf(part, whole), digits) : '—'
+
+/** Share of each gain that is withdrawn: one figure, or the range when levels differ. */
+export function withdrawnText(levels: readonly LevelConfig[]): string {
+  const shares = levels.map(withdrawalPct)
+  const [low, high] = [Math.min(...shares), Math.max(...shares)]
+  return low === high ? percent(low) : `${percent(low)} to ${percent(high)}`
+}

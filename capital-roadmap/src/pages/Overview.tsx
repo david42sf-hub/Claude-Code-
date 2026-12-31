@@ -44,7 +44,8 @@ function YearEndCard() {
     pace &&
     simulate({
       ...base,
-      settings: { ...settings, withdrawalPct: pace.withdrawalPct },
+      settings,
+      withdrawnPct: pace.withdrawnPct,
       days: length,
       scenario: pace.scenario,
     })
@@ -136,7 +137,8 @@ function GoalDateCard() {
       {pace && (
         <p className="mt-2 text-muted">
           {percent(pace.scenario.winRate, 0)} winning days, averaging {percent(pace.scenario.winPct, 0)} of
-          the daily target, with {percent(pace.withdrawalPct, 0)} of the profit withdrawn.
+          the daily target
+          {pace.withdrawnPct !== null && `, with ${percent(pace.withdrawnPct, 0)} of the profit withdrawn`}.
           {!goal.estimate &&
             ' After losses and withdrawals, the account does not grow enough to get there.'}
         </p>
