@@ -7,6 +7,7 @@ import { emptyWorkspace } from './domain/defaults'
 import type { Workspace } from './domain/types'
 import { saveFile } from './lib/saveFile'
 import { Analytics } from './pages/Analytics'
+import { Compound } from './pages/Compound'
 import { Daily } from './pages/Daily'
 import { Overview } from './pages/Overview'
 import { PeriodPage } from './pages/PeriodPage'
@@ -102,6 +103,7 @@ function Pages() {
     monthly: () => <PeriodPage key="month" kind="month" />,
     analytics: () => <Analytics />,
     projections: () => <Projections draft={projection} onChange={setProjection} />,
+    compound: () => <Compound />,
     preferences: () => <Preferences />,
   }[route]
   return <Shell route={route}>{page()}</Shell>
