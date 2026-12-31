@@ -8,9 +8,9 @@ import { percent, usd } from '../lib/format'
 /** The year gets its own line on phones, where the milestones sit close together. */
 function MilestoneDate({ date }: { date: ISODate }) {
   return (
-    <span className="mt-0.5 block text-xs sm:text-[13px]">
-      <span className="hidden sm:inline">{mediumDate(date)}</span>
-      <span className="sm:hidden">
+    <span className="mt-0.5 block text-xs md:text-[13px]">
+      <span className="hidden md:inline">{mediumDate(date)}</span>
+      <span className="md:hidden">
         {shortDate(date)}
         <span className="block">{date.slice(0, 4)}</span>
       </span>
@@ -67,7 +67,7 @@ export function CapitalRail({
           style={{ left: `clamp(8px, ${position}%, calc(100% - 8px))` }}
         />
       </div>
-      <ol className={`relative text-[13px] sm:text-sm ${hasDates ? 'h-[84px] sm:h-16' : 'h-11'}`}>
+      <ol className={`relative text-[13px] md:text-sm ${hasDates ? 'h-[84px] md:h-16' : 'h-11'}`}>
         {progress.milestones.map(({ amount, level, reached, reachedOn }, index) => {
           const date = reachedOn ?? estimates.get(amount)
           const last = index === progress.milestones.length - 1
@@ -77,15 +77,15 @@ export function CapitalRail({
               className={`absolute top-0 whitespace-nowrap ${index === 0 ? 'text-left' : last ? '-translate-x-full text-right' : '-translate-x-1/2 text-center'} ${reached ? 'text-ink' : 'text-muted'}`}
               style={{ left: `${at(amount)}%` }}
             >
-              <span className="block font-medium tabular-nums">
-                <span className="sm:hidden">${amount / 1000}K</span>
-                <span className="hidden sm:inline">{usd(amount)}</span>
+              <span className="block text-xs font-medium tabular-nums md:text-sm">
+                <span className="md:hidden">${amount / 1000}K</span>
+                <span className="hidden md:inline">{usd(amount)}</span>
               </span>
-              <span className="block text-xs text-faint sm:text-[13px]">
+              <span className="block text-xs text-faint md:text-[13px]">
                 {level ? (
                   <>
-                    <span className="hidden sm:inline">Level </span>
-                    <span className="sm:hidden">L</span>
+                    <span className="hidden md:inline">Level </span>
+                    <span className="md:hidden">L</span>
                     {level.id}
                   </>
                 ) : (

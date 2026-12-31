@@ -113,7 +113,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-7 border-r bg-rail px-3 py-6 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-7 border-r pane-bar px-3 py-6 lg:flex">
         <Brand />
         <Navigation route={route} />
         <div className="mt-auto grid gap-4">
@@ -126,7 +126,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-rail px-3 lg:hidden">
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b pane-bar px-3 lg:hidden">
         <IconButton label="Open menu" onClick={() => setMenuOpen(true)} className="size-11">
           <Menu size={20} />
         </IconButton>
@@ -143,7 +143,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
         aria-label="Menu"
         onClose={() => setMenuOpen(false)}
         onClick={(event) => event.target === event.currentTarget && setMenuOpen(false)}
-        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r bg-rail p-0 text-ink lg:hidden"
+        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r pane-bar pane-over p-0 text-ink lg:hidden"
       >
         <div className="flex h-full flex-col gap-6 px-3 py-4">
           <div className="flex items-center justify-between">

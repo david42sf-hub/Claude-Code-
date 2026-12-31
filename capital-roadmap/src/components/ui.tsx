@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type ReactNode,
 } from 'react'
@@ -77,7 +78,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`min-w-0 rounded-card border bg-surface p-5 sm:p-6 ${projection ? 'border-dashed border-line-strong' : ''} ${className}`}
+      className={`min-w-0 rounded-card border pane p-5 sm:p-6 ${projection ? 'border-dashed border-line-strong' : ''} ${className}`}
     >
       {(title || action) && (
         <header className="mb-5 flex items-start justify-between gap-4">
@@ -309,7 +310,7 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl border border-line-strong bg-surface p-5 text-ink sm:p-6"
+      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl border border-line-strong pane pane-over p-5 text-ink sm:p-6"
     >
       <header className="mb-5 flex items-center justify-between gap-4">
         <h2 id={titleId} className="text-lg font-semibold">
@@ -381,15 +382,25 @@ export function DataTable<T>({
 }) {
   const align = (column: Column<T>, index: number) =>
     (column.align ?? (index === 0 ? 'left' : 'right')) === 'left' ? 'text-left' : 'text-right'
+  // Pinned cells need an opaque ground, so they are pinned only while there is something to scroll.
+  const scroller = useRef<HTMLDivElement>(null)
+  const [pinned, setPinned] = useState(false)
+  useEffect(() => {
+    const box = scroller.current!
+    const observer = new ResizeObserver(() => setPinned(box.scrollWidth > box.clientWidth))
+    observer.observe(box)
+    observer.observe(box.firstElementChild!)
+    return () => observer.disconnect()
+  }, [])
   const sticky = (index: number) =>
     index === 0
-      ? 'sticky left-0 z-[1] bg-surface'
+      ? `${pinned ? 'sticky left-0 z-[1] bg-surface' : ''}`
       : pinLast && index === columns.length - 1
-        ? 'sticky right-0 z-[1] bg-surface pl-2'
+        ? `pl-2 ${pinned ? 'sticky right-0 z-[1] bg-surface' : ''}`
         : ''
   const spacing = 'pr-4 last:pr-0 lg:pr-5'
   return (
-    <div className="overflow-x-auto">
+    <div ref={scroller} className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -444,7 +455,7 @@ export function Notice({
     up: 'border-up-mark/45 bg-up-mark/8 text-ink [&_svg]:text-up',
   }
   return (
-    <div className={`flex items-start gap-3 rounded-md border px-4 py-3 text-sm ${styles[tone]}`}>
+    <div className={`notice flex items-start gap-3 rounded-md border px-4 py-3 text-sm ${styles[tone]}`}>
       {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
       <div className="min-w-0 flex-1">{children}</div>
     </div>

@@ -234,7 +234,7 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
         </Field>
 
         {preview && (
-          <dl className="rounded-md bg-page px-4 py-2" aria-live="polite">
+          <dl className="rounded-md bg-well px-4 py-2" aria-live="polite">
             <Row label="Opening balance" value={usd(preview.opening)} />
             <Row label="Result on that balance" value={changeOf(preview.grossPnl, preview.opening)} tone={pnlTone(preview.grossPnl)} />
             <Row label="Closing balance" value={

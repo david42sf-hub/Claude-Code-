@@ -2,6 +2,8 @@
 
 Dashboard for growing a trading account from $20,000 to $80,000 through four capital levels. It tracks the balance, daily, weekly and monthly targets, withdrawals, reinvestment and the daily loss limit. It is independent from the trading diary at the root of this repository.
 
+Two dark themes, chosen in Settings and remembered per browser: Glass (default) and Solid. Both are sets of color variables in `src/index.css`.
+
 React, TypeScript, Tailwind CSS, Recharts and Lucide. No server.
 
 ## Run it

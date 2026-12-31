@@ -114,7 +114,7 @@ export function Roadmap() {
 
               <div className={`pb-8 xl:pb-0 ${isLast ? '' : 'xl:pr-4'}`}>
                 <div
-                  className={`rounded-card border p-4 ${status === 'active' ? 'border-up-mark/70 bg-surface' : status === 'completed' ? 'bg-surface' : 'border-line'}`}
+                  className={`rounded-card border p-4 ${status === 'active' ? 'border-up-mark/70 pane' : status === 'completed' ? 'pane' : 'border-line pane-quiet'}`}
                 >
                   <div className="flex min-h-7 items-center justify-between gap-2">
                     <h2 className="text-sm font-medium text-muted">
@@ -169,7 +169,7 @@ export function Roadmap() {
           )
         })}
       </ol>
-      <p className="text-sm text-faint">
+      <p className="pane-loose text-sm text-faint">
         Amounts per level are daily targets, with their percentage of the level's threshold. A level activates on the trading day after the balance
         crosses its threshold, and losing days never lower it. Estimated dates assume your recorded results continue; they are
         theoretical, not guaranteed.

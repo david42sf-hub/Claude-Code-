@@ -21,6 +21,7 @@ import type { LevelConfig, Settings, Workspace } from '../domain/types'
 import { MAX_AMOUNT, validateSettings } from '../domain/validation'
 import { changeOf, plural, shareOf, signedUsd, usd } from '../lib/format'
 import { ReportButton } from '../components/ReportButton'
+import { chooseLook, savedLook, type Look } from '../lib/look'
 import { saveFile } from '../lib/saveFile'
 import { useAccount } from '../state/account'
 
@@ -35,6 +36,7 @@ export function Preferences() {
         <CurrentBalance />
         <ActiveLevel />
       </div>
+      <Appearance />
       <DataManagement />
     </>
   )
@@ -91,7 +93,7 @@ function TradingSystem() {
             const targets = targetsFor(level, draft)
             const known = Number.isFinite(targets.maxLoss)
             return (
-              <fieldset key={level.id} className="min-w-0 rounded-md border bg-page p-4">
+              <fieldset key={level.id} className="min-w-0 rounded-md border bg-well p-4">
                 <legend className="float-left mb-3 w-full text-sm font-semibold">Level {level.id}</legend>
                 <div className="clear-both grid gap-3">
                   <NumberField
@@ -250,6 +252,41 @@ function ActiveLevel() {
           ? `Applies from ${longDate(last.from)}, because today's result is already recorded.`
           : 'Automatic moves up when capital crosses a threshold and never down after losses. A choice here applies from today on; past days keep their level.'}
       </p>
+    </Card>
+  )
+}
+
+const LOOKS: { value: Look; label: string }[] = [
+  { value: 'glass', label: 'Glass' },
+  { value: 'solid', label: 'Solid' },
+]
+
+function Appearance() {
+  const [look, setLook] = useState(savedLook)
+  return (
+    <Card title="Appearance" subtitle="Saved in this browser only">
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">Theme</legend>
+        {LOOKS.map(({ value, label }) => (
+          <label
+            key={value}
+            className={`inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-md border px-4 text-sm font-medium sm:h-10 ${look === value ? 'border-up-mark/70 bg-raised text-ink' : 'border-line-strong text-muted hover:text-ink'}`}
+          >
+            <input
+              type="radio"
+              name="look"
+              value={value}
+              checked={look === value}
+              onChange={() => {
+                chooseLook(value)
+                setLook(value)
+              }}
+              className="accent-up"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
     </Card>
   )
 }

@@ -52,7 +52,7 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null
   return (
-    <div className="rounded-md border border-line-strong bg-raised px-3 py-2 text-sm shadow-lg shadow-black/40">
+    <div className="rounded-md border border-line-strong bg-pop px-3 py-2 text-sm shadow-lg shadow-black/40">
       <p className="mb-1 text-muted">{formatX(String(label))}</p>
       {series.map((item) => {
         const entry = payload.find((candidate) => candidate.dataKey === item.key)

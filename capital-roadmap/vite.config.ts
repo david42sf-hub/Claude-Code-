@@ -4,7 +4,7 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import { defineConfig } from 'vitest/config'
 
 const PAGE_SUMMARY =
-  'Trading account dashboard: record each day’s profit or loss and withdrawal, and follow the balance through four capital levels up to a final goal. Shows daily, weekly and monthly targets, the daily loss limit, charts and theoretical projections. Dark financial dashboard with a sidebar.'
+  'Trading account dashboard: record each day’s profit or loss and withdrawal, and follow the balance through four capital levels up to a final goal. Shows daily, weekly and monthly targets, the daily loss limit, charts and theoretical projections. Dark financial dashboard with a sidebar and translucent glass panels, or solid ones.'
 
 /** `--mode page` packs everything into one HTML file, for hosting as a single page. */
 export default defineConfig(({ mode }) => ({

@@ -190,7 +190,7 @@ export function Overview() {
 
   return (
     <>
-      <section aria-labelledby="balance-label" className="pb-3">
+      <section aria-labelledby="balance-label" className="pane-loose">
         <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-6">
           <div className="min-w-0">
             <h1 id="balance-label" className="text-muted">
@@ -280,7 +280,7 @@ export function Overview() {
 
       <GoalDateCard />
 
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-card border bg-surface p-5 sm:p-6 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-card border pane p-5 sm:p-6 lg:grid-cols-4">
         <Stat
           size="lg"
           label="Total net profit"
