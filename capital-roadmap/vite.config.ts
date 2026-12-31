@@ -20,6 +20,12 @@ export default defineConfig(({ mode }) => ({
       ],
     },
   ],
+  // Only needed by jsPDF features this app does not use (HTML and SVG rendering).
+  resolve: {
+    alias: Object.fromEntries(
+      ['html2canvas', 'dompurify', 'canvg'].map((name) => [name, '/src/lib/empty.ts']),
+    ),
+  },
   build: { outDir: mode === 'page' ? 'dist-page' : 'dist', chunkSizeWarningLimit: 1500 },
   // Specs are named *.spec.ts so the diary's `node --test` at the repo root never picks them up.
   test: { include: ['tests/**/*.spec.ts'] },

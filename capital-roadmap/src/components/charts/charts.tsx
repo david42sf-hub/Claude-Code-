@@ -25,12 +25,14 @@ export const COLORS = {
 const tick = { fill: 'var(--color-faint)', fontSize: 12 }
 const HEIGHT = 240
 
-/** Rows are plain objects: an `x` label plus one numeric field per series. */
+/** Rows are plain objects: an `x` label plus one numeric field per series. An optional
+ * `<key>Pct` text is shown beside that series in the tooltip. */
 export type ChartRow = { x: string } & Record<string, string | number | null>
 
 interface TooltipEntry {
   dataKey?: unknown
   value?: unknown
+  payload?: Record<string, unknown>
 }
 
 function ChartTooltip({
@@ -53,7 +55,9 @@ function ChartTooltip({
     <div className="rounded-md border border-line-strong bg-raised px-3 py-2 text-sm shadow-lg shadow-black/40">
       <p className="mb-1 text-muted">{formatX(String(label))}</p>
       {series.map((item) => {
-        const value = payload.find((entry) => entry.dataKey === item.key)?.value
+        const entry = payload.find((candidate) => candidate.dataKey === item.key)
+        const value = entry?.value
+        const pct = entry?.payload?.[`${item.key}Pct`]
         if (typeof value !== 'number') return null
         return (
           <p key={item.key} className="flex items-center gap-2">
@@ -62,6 +66,7 @@ function ChartTooltip({
               style={{ background: signed && value < 0 ? COLORS.down : item.color }}
             />
             <span className="font-semibold tabular-nums">{signed ? signedUsd(value) : usd(value)}</span>
+            {typeof pct === 'string' && <span className="tabular-nums">{pct}</span>}
             <span className="text-muted">{item.name}</span>
           </p>
         )

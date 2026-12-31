@@ -5,7 +5,8 @@ import { CapitalRail } from '../components/CapitalRail'
 import { useRecordDialog } from '../components/RecordDialog'
 import { RiskPanel } from '../components/RiskPanel'
 import { TargetLine } from '../components/TargetCard'
-import { Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
+import { Amount, Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
+import { computeMetrics } from '../domain/analytics'
 import { longDate, mediumDate, shortDate } from '../domain/dates'
 import { capitalProgress } from '../domain/ledger'
 import { buildPeriod } from '../domain/periods'
@@ -17,7 +18,7 @@ import {
   simulate,
   tradingDaysLeft,
 } from '../domain/projection'
-import { percent, plural, signedUsd, usd, usdRound } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
 
 function YearEndCard() {
@@ -58,7 +59,7 @@ function YearEndCard() {
           value={paced ? usdRound(paced.final.balance) : '—'}
           hint={
             pace
-              ? `${percent(pace.scenario.winRate, 0)} winning days, averaging ${percent(pace.scenario.winPct, 0)} of target`
+              ? `${changeOf(paced!.final.balance - ledger.balance, ledger.balance)} from today. ${percent(pace.scenario.winRate, 0)} winning days, averaging ${percent(pace.scenario.winPct, 0)} of target`
               : `Needs ${MIN_DAYS_FOR_PACE} recorded days`
           }
         />
@@ -66,17 +67,29 @@ function YearEndCard() {
           size="lg"
           label="If every day met its target"
           value={usdRound(plan.final.balance)}
-          hint={`Plus ${usdRound(plan.final.withdrawals)} withdrawn`}
+          hint={`${changeOf(plan.final.balance - ledger.balance, ledger.balance)} from today, plus ${usdRound(plan.final.withdrawals)} withdrawn`}
         />
       </dl>
       <dl className="mt-5 border-t pt-1">
         <Row
           label={`Balance after a full year (${settings.tradingDaysPerYear} days), at your pace`}
-          value={pacedYear ? usdRound(pacedYear.final.balance) : '—'}
+          value={
+            pacedYear ? (
+              <Amount pct={changeOf(pacedYear.final.balance - ledger.balance, ledger.balance)}>
+                {usdRound(pacedYear.final.balance)}
+              </Amount>
+            ) : (
+              '—'
+            )
+          }
         />
         <Row
           label="Same period, every target met"
-          value={usdRound(planYear.final.balance)}
+          value={
+            <Amount pct={changeOf(planYear.final.balance - ledger.balance, ledger.balance)}>
+              {usdRound(planYear.final.balance)}
+            </Amount>
+          }
         />
       </dl>
       <p className="mt-4 text-sm text-faint">
@@ -96,7 +109,7 @@ function GoalDateCard() {
   return (
     <Card
       projection
-      title={`When you would reach ${usd(finalGoal)}`}
+      title={`When you would reach ${usd(finalGoal)} (${changeOf(finalGoal - ledger.balance, ledger.balance)})`}
       subtitle={
         pace
           ? `If your results so far continue (${plural(days, 'recorded day')})`
@@ -133,7 +146,7 @@ function GoalDateCard() {
             {goals.slice(0, -1).map(({ amount, atPace }) => (
               <Row
                 key={amount}
-                label={`Reaches ${usd(amount)}`}
+                label={`Reaches ${usd(amount)} (${changeOf(amount - ledger.balance, ledger.balance)})`}
                 value={atPace ? mediumDate(atPace) : pace ? 'Not at this pace' : '—'}
               />
             ))}
@@ -160,9 +173,16 @@ export function Overview() {
   const { level, targets, day, nextLevel } = session
   const week = buildPeriod(ledger, 'week', today)
   const month = buildPeriod(ledger, 'month', today)
+  const start = ledger.startingBalance
+  const opening = day?.opening ?? ledger.balance
+  const winnings = computeMetrics(ledger.days).grossProfit
   const isEmpty = ledger.days.length === 0
 
-  const balanceRows = ledger.days.map((item) => ({ x: item.date, balance: item.closing }))
+  const balanceRows = ledger.days.map((item) => ({
+    x: item.date,
+    balance: item.closing,
+    balancePct: changeOf(item.closing - start, start),
+  }))
   const references = progress.milestones.map(({ amount, level: unlocked }) => ({
     value: amount,
     label: unlocked ? `Level ${unlocked.id} · ${usd(amount)}` : `Goal · ${usd(amount)}`,
@@ -183,7 +203,8 @@ export function Overview() {
               Started with {usd(ledger.startingBalance)}.{' '}
               {ledger.netGrowth !== 0 && (
                 <span className={ledger.netGrowth > 0 ? 'text-up' : 'text-down'}>
-                  {signedUsd(ledger.netGrowth)} net growth after withdrawals.
+                  {signedUsd(ledger.netGrowth)} ({changeOf(ledger.netGrowth, start)}) net growth after
+                  withdrawals.
                 </span>
               )}
             </p>
@@ -205,7 +226,8 @@ export function Overview() {
               {progress.next ? (
                 <>
                   <span className="font-medium text-ink">{usd(progress.toNext)}</span> to{' '}
-                  {usd(progress.next.amount)}
+                  {usd(progress.next.amount)} ({changeOf(progress.toNext, ledger.balance)}),{' '}
+                  {percent(progress.overallPct)} of the way to {usd(ledger.settings.finalGoal)}
                 </>
               ) : (
                 <span className="text-up">Final goal of {usd(ledger.settings.finalGoal)} reached</span>
@@ -264,16 +286,16 @@ export function Overview() {
           label="Total net profit"
           value={signedUsd(ledger.netProfit)}
           tone={pnlTone(ledger.netProfit)}
-          hint="Before withdrawals"
+          hint={`${changeOf(ledger.netProfit, start)} on starting capital`}
         />
-        <Stat size="lg" label="Total withdrawn" value={usd(ledger.totalWithdrawals)} hint="Taken out of the account" />
+        <Stat size="lg" label="Total withdrawn" value={usd(ledger.totalWithdrawals)} hint={`${shareOf(ledger.totalWithdrawals, winnings)} of winning-day profit`} />
         <Stat
           size="lg"
           label="Total reinvested"
           value={usd(ledger.totalReinvestment)}
-          hint="Profit kept on winning days"
+          hint={`${shareOf(ledger.totalReinvestment, winnings)} of winning-day profit`}
         />
-        <Stat size="lg" label="Total wealth" value={usd(ledger.totalWealth)} hint="Balance + withdrawals" />
+        <Stat size="lg" label="Total wealth" value={usd(ledger.totalWealth)} hint={`${shareOf(ledger.totalWealth, start)} of starting capital`} />
       </dl>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -291,16 +313,17 @@ export function Overview() {
             actual={day?.grossPnl ?? 0}
             target={targets.grossProfit}
             signed
+            capital={opening}
           />
           <dl className="mt-5 border-t pt-1">
-            <Row label="Daily gross profit target" value={usd(targets.grossProfit)} />
-            <Row label="Withdrawal target" value={usd(targets.withdrawal)} />
-            <Row label="Reinvestment target" value={usd(targets.reinvestment)} />
+            <Row label="Daily gross profit target" value={<Amount pct={shareOf(targets.grossProfit, opening)}>{usd(targets.grossProfit)}</Amount>} />
+            <Row label="Withdrawal target" value={<Amount pct={shareOf(targets.withdrawal, opening)}>{usd(targets.withdrawal)}</Amount>} />
+            <Row label="Reinvestment target" value={<Amount pct={shareOf(targets.reinvestment, opening)}>{usd(targets.reinvestment)}</Amount>} />
             <Row label="Maximum trades today" value={level.tradesPerDay} />
             <Row label="Minis per trade" value={level.minis} />
           </dl>
         </Card>
-        <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} />
+        <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} capital={opening} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -310,6 +333,7 @@ export function Overview() {
               label="This week"
               actual={week.pnl}
               target={week.targets.grossProfit}
+              capital={week.opening}
               signed
               hint={`${week.days.length} of ${plural(week.plannedDays, 'trading day')} recorded`}
             />
@@ -317,6 +341,7 @@ export function Overview() {
               label={`This month`}
               actual={month.pnl}
               target={month.targets.grossProfit}
+              capital={month.opening}
               signed
               hint={`${month.days.length} of ${plural(month.plannedDays, 'trading day')} recorded`}
             />
@@ -332,7 +357,7 @@ export function Overview() {
         rowKey={(row) => row.x}
         columns={[
           { header: 'Date', cell: (row) => shortDate(row.x) },
-          { header: 'Closing balance', cell: (row) => usd(row.balance) },
+          { header: 'Closing balance', cell: (row) => <Amount below pct={row.balancePct}>{usd(row.balance)}</Amount> },
         ]}
       >
         <TrendChart

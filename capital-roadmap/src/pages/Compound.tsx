@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChartCard } from '../components/charts/ChartCard'
 import { COLORS, TrendChart } from '../components/charts/charts'
-import { Card, DataTable, PageHeader, ProjectionBadge, Stat, type Column } from '../components/ui'
+import { Amount, Card, DataTable, PageHeader, ProjectionBadge, Stat, type Column } from '../components/ui'
 import {
   COMPOUND_2027,
   compoundDays,
@@ -11,7 +11,7 @@ import {
 } from '../domain/compound'
 import { longDate, mediumDate, monthName, shortDate, startOfMonth } from '../domain/dates'
 import { cents } from '../domain/money'
-import { percent, plural, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 const PLAN = COMPOUND_2027
@@ -24,18 +24,37 @@ const VIEWS = {
 }
 type View = keyof typeof VIEWS
 const MONTHS = VIEWS.month.rows.map((row) => row.date)
+const grown = (balance: number) => changeOf(balance - PLAN.startBalance, PLAN.startBalance)
 const CHART_ROWS = [
   { x: PLAN.startDate, balance: PLAN.startBalance },
   ...DAYS.map((row) => ({ x: row.date, balance: row.balance })),
-]
+].map((row) => ({ ...row, balancePct: grown(row.balance) }))
 
 const money = (value: number) => usd(cents(value))
+/** Share of the balance the day, week or month opened with. */
+const ofOpening = (row: CompoundRow, value: number) => (
+  <Amount below pct={shareOf(value, row.balance - row.reinvested, 2)}>
+    {money(value)}
+  </Amount>
+)
 const amounts: Column<CompoundRow>[] = [
-  { header: 'Earnings', cell: (row) => money(row.earnings) },
-  { header: `Reinvested (${PLAN.reinvestPct}%)`, cell: (row) => money(row.reinvested) },
-  { header: 'Cash out', cell: (row) => money(row.cashOut) },
-  { header: 'Total reinvested', cell: (row) => money(row.accumulated) },
-  { header: 'Balance', cell: (row) => <span className="font-medium">{money(row.balance)}</span> },
+  { header: 'Earnings', cell: (row) => ofOpening(row, row.earnings) },
+  { header: `Reinvested (${PLAN.reinvestPct}%)`, cell: (row) => ofOpening(row, row.reinvested) },
+  { header: 'Cash out', cell: (row) => ofOpening(row, row.cashOut) },
+  {
+    header: 'Total reinvested',
+    cell: (row) => (
+      <Amount below pct={shareOf(row.accumulated, PLAN.startBalance)}>
+        {money(row.accumulated)}
+      </Amount>
+    ),
+  },
+  { header: 'Balance', cell: (row) => (
+      <Amount below pct={grown(row.balance)}>
+        <span className="font-medium">{money(row.balance)}</span>
+      </Amount>
+    ),
+  },
 ]
 const columns: Record<View, Column<CompoundRow>[]> = {
   day: [
@@ -76,11 +95,11 @@ export function Compound() {
             size="lg"
             label="Final balance"
             value={usd(DAYS.at(-1)!.balance)}
-            hint={mediumDate(DAYS.at(-1)!.date)}
+            hint={`${grown(DAYS.at(-1)!.balance)} by ${mediumDate(DAYS.at(-1)!.date)}`}
           />
-          <Stat size="lg" label="Total earnings" value={usd(TOTALS.earnings)} hint={plural(DAYS.length, 'trading day')} />
-          <Stat size="lg" label="Total reinvested" value={usd(TOTALS.reinvested)} />
-          <Stat size="lg" label="Total cash out" value={usd(TOTALS.cashOut)} />
+          <Stat size="lg" label="Total earnings" value={usd(TOTALS.earnings)} hint={`${shareOf(TOTALS.earnings, PLAN.startBalance)} in ${plural(DAYS.length, 'trading day')}`} />
+          <Stat size="lg" label="Total reinvested" value={usd(TOTALS.reinvested)} hint={`${shareOf(TOTALS.reinvested, TOTALS.earnings)} of earnings`} />
+          <Stat size="lg" label="Total cash out" value={usd(TOTALS.cashOut)} hint={`${shareOf(TOTALS.cashOut, TOTALS.earnings)} of earnings`} />
         </dl>
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t pt-5 lg:grid-cols-4">
           {milestones.map((amount) => {
@@ -90,7 +109,7 @@ export function Compound() {
                 key={amount}
                 label={`Reaches ${usd(amount)}`}
                 value={reached ? mediumDate(reached.date) : 'Not reached'}
-                hint={reached && `Trading day ${reached.day}`}
+                hint={reached && `${grown(amount)}, trading day ${reached.day}`}
               />
             )
           })}
@@ -105,7 +124,7 @@ export function Compound() {
         rowKey={(row) => row.x}
         columns={[
           { header: 'Date', cell: (row) => mediumDate(row.x) },
-          { header: 'Balance', cell: (row) => usd(row.balance) },
+          { header: 'Balance', cell: (row) => <Amount below pct={row.balancePct}>{usd(row.balance)}</Amount> },
         ]}
       >
         <TrendChart
@@ -154,6 +173,10 @@ export function Compound() {
           pinLast
         />
         <p className="mt-5 text-sm text-faint">
+          Percentages of earnings, reinvested and cash out compare with the opening balance of that
+          day, week or month; total reinvested and balance compare with the starting capital.
+        </p>
+        <p className="mt-2 text-sm text-faint">
           Weekends and these days are skipped:{' '}
           {PLAN.holidays.map(({ date, name }) => `${name} (${shortDate(date)})`).join(', ')}.
         </p>

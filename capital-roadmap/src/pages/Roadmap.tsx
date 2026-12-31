@@ -1,11 +1,11 @@
 import { Check, Flag } from 'lucide-react'
-import { Badge, Card, PageHeader, Row, Stat } from '../components/ui'
+import { Amount, Badge, Card, PageHeader, Row, Stat } from '../components/ui'
 import { mediumDate } from '../domain/dates'
 import { capitalProgress, type Milestone } from '../domain/ledger'
 import { targetsFor } from '../domain/levels'
 import { percentOf, clamp } from '../domain/money'
 import { forecastGoals } from '../domain/projection'
-import { percent, plural, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 type Status = 'completed' | 'active' | 'upcoming'
@@ -49,12 +49,16 @@ export function Roadmap() {
 
       <Card>
         <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-          <Stat size="lg" label="Account balance" value={usd(balance)} />
+          <Stat size="lg" label="Account balance" value={usd(balance)} hint={`${changeOf(balance - ledger.startingBalance, ledger.startingBalance)} since the start`} />
           <Stat
             size="lg"
             label={next ? `To ${usd(next.amount)}` : 'Next milestone'}
             value={next ? usd(progress.toNext) : 'None left'}
-            hint={next ? `${percent(progress.segmentPct)} of this stretch` : undefined}
+            hint={
+              next
+                ? `${changeOf(progress.toNext, balance)} to go, ${percent(progress.segmentPct)} of this stretch done`
+                : undefined
+            }
           />
           <Stat
             size="lg"
@@ -136,7 +140,7 @@ export function Roadmap() {
                       ? `Reached ${mediumDate(reachedOn)}`
                       : reached
                         ? 'Starting capital'
-                        : `${usd(amount - balance)} away`}
+                        : `${usd(amount - balance)} away (${changeOf(amount - balance, balance)})`}
                   </p>
                   {forecast.get(amount) && (
                     <p className="mt-0.5 text-[13px] text-muted">
@@ -147,10 +151,10 @@ export function Roadmap() {
                     <dl className="mt-3 border-t pt-1 [&>div]:py-2">
                       <Row label="Trades a day" value={level.tradesPerDay} />
                       <Row label="Size" value={plural(level.minis, 'mini')} />
-                      <Row label="Gross profit" value={usd(targets.grossProfit)} />
-                      <Row label="Withdraw" value={usd(targets.withdrawal)} />
-                      <Row label="Reinvest" value={usd(targets.reinvestment)} />
-                      <Row label="Max loss" value={usd(-targets.maxLoss)} />
+                      <Row label="Gross profit" value={<Amount below pct={shareOf(targets.grossProfit, amount)}>{usd(targets.grossProfit)}</Amount>} />
+                      <Row label="Withdraw" value={<Amount below pct={shareOf(targets.withdrawal, amount)}>{usd(targets.withdrawal)}</Amount>} />
+                      <Row label="Reinvest" value={<Amount below pct={shareOf(targets.reinvestment, amount)}>{usd(targets.reinvestment)}</Amount>} />
+                      <Row label="Max loss" value={<Amount below pct={shareOf(-targets.maxLoss, amount)}>{usd(-targets.maxLoss)}</Amount>} />
                     </dl>
                   ) : (
                     <p className="mt-3 border-t pt-3 text-sm text-muted">
@@ -166,7 +170,7 @@ export function Roadmap() {
         })}
       </ol>
       <p className="text-sm text-faint">
-        Amounts per level are daily targets. A level activates on the trading day after the balance
+        Amounts per level are daily targets, with their percentage of the level's threshold. A level activates on the trading day after the balance
         crosses its threshold, and losing days never lower it. Estimated dates assume your recorded results continue; they are
         theoretical, not guaranteed.
         {session.isManual && ' The active level is currently set by hand in Settings.'}

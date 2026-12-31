@@ -4,10 +4,10 @@ import { formatDate, longDate } from '../domain/dates'
 import type { LedgerDay } from '../domain/ledger'
 import { cents, percentOf } from '../domain/money'
 import { riskStatus } from '../domain/risk'
-import { percent, signedUsd, usd } from '../lib/format'
+import { changeOf, percent, shareOf, signedUsd, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 import { useRecordDialog } from './RecordDialog'
-import { Button, ConfirmDialog, DataTable, IconButton, Signed } from './ui'
+import { Amount, Button, ConfirmDialog, DataTable, IconButton, Signed } from './ui'
 
 const PAGE = 25
 
@@ -41,27 +41,33 @@ export function DayTable({ days }: { days: LedgerDay[] }) {
             ),
           },
           {
-            header: 'Actual P&L',
+            header: 'P&L',
             cell: (day) => (
-              <Signed value={day.grossPnl}>
-                <span className="font-semibold">{signedUsd(day.grossPnl)}</span>
-              </Signed>
+              <Amount below pct={changeOf(day.grossPnl, day.opening)}>
+                <Signed value={day.grossPnl}>
+                  <span className="font-semibold">{signedUsd(day.grossPnl)}</span>
+                </Signed>
+              </Amount>
             ),
           },
           { header: 'Level', cell: (day) => day.level.id },
-          { header: 'Target', cell: (day) => usd(day.targets.grossProfit) },
+          { header: 'Target', cell: (day) => <Amount below pct={shareOf(day.targets.grossProfit, day.opening)}>{usd(day.targets.grossProfit)}</Amount> },
           {
             header: 'Difference',
-            cell: (day) => signedUsd(cents(day.grossPnl - day.targets.grossProfit)),
+            cell: (day) => (
+              <Amount below pct={changeOf(day.grossPnl - day.targets.grossProfit, day.opening)}>
+                {signedUsd(cents(day.grossPnl - day.targets.grossProfit))}
+              </Amount>
+            ),
           },
           {
             header: '% of target',
             cell: (day) => percent(percentOf(day.grossPnl, day.targets.grossProfit), 0),
           },
-          { header: 'Withdrawn', cell: (day) => usd(day.withdrawal) },
-          { header: 'Reinvested', cell: (day) => usd(day.reinvestment) },
-          { header: 'Closing balance', cell: (day) => usd(day.closing) },
-          { header: 'Max loss', cell: (day) => usd(-day.targets.maxLoss) },
+          { header: 'Withdrawn', cell: (day) => <Amount below pct={shareOf(day.withdrawal, day.opening)}>{usd(day.withdrawal)}</Amount> },
+          { header: 'Reinvested', cell: (day) => <Amount below pct={shareOf(day.reinvestment, day.opening)}>{usd(day.reinvestment)}</Amount> },
+          { header: 'Balance', cell: (day) => <Amount below pct={changeOf(day.closing - day.opening, day.opening)}>{usd(day.closing)}</Amount> },
+          { header: 'Max loss', cell: (day) => <Amount below pct={shareOf(-day.targets.maxLoss, day.opening)}>{usd(-day.targets.maxLoss)}</Amount> },
           {
             header: 'Risk left',
             cell: (day) => {
@@ -70,7 +76,7 @@ export function DayTable({ days }: { days: LedgerDay[] }) {
                 <span className="text-down">Breached</span>
               ) : (
                 <span className={risk.state === 'warning' || risk.state === 'critical' ? 'text-warn' : ''}>
-                  {usd(risk.remaining)}
+                  <Amount below pct={shareOf(risk.remaining, day.opening)}>{usd(risk.remaining)}</Amount>
                 </span>
               )
             },
@@ -93,6 +99,9 @@ export function DayTable({ days }: { days: LedgerDay[] }) {
           },
         ]}
       />
+      <p className="mt-4 text-sm text-faint">
+        Percentages under each amount compare it with the balance the day opened with.
+      </p>
       {newestFirst.length > limit && (
         <div className="mt-4 flex items-center justify-center gap-4 text-sm text-muted">
           <span>

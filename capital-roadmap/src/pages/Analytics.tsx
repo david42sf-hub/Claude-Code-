@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChartCard } from '../components/charts/ChartCard'
 import { COLORS, PnlChart, TrendChart } from '../components/charts/charts'
-import { Card, Field, PageHeader, Stat, pnlTone } from '../components/ui'
+import { Amount, Card, Field, PageHeader, Stat, pnlTone } from '../components/ui'
 import {
   computeMetrics,
   daysInRange,
@@ -13,7 +13,7 @@ import { formatDate, longDate, monthName, shortDate } from '../domain/dates'
 import { stateAt } from '../domain/ledger'
 import { cents } from '../domain/money'
 import { simulate } from '../domain/projection'
-import { percent, plural, signedUsd, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 const PRESETS: { value: RangePreset; label: string }[] = [
@@ -45,23 +45,39 @@ export function Analytics() {
         days: days.length,
       })
     : null
+  const capital = first?.opening ?? 0
   let withdrawn = 0
   let reinvested = 0
   const rows = days.map((day, index) => {
     withdrawn = cents(withdrawn + day.withdrawal)
     reinvested = cents(reinvested + day.reinvestment)
+    const planned = plan!.points[index + 1]!.balance
     return {
       x: day.date,
       balance: day.closing,
+      balancePct: changeOf(day.closing - capital, capital),
       pnl: day.grossPnl,
+      pnlPct: changeOf(day.grossPnl, day.opening),
       withdrawn,
+      withdrawnPct: shareOf(withdrawn, capital),
       reinvested,
-      plan: plan!.points[index + 1]!.balance,
+      reinvestedPct: shareOf(reinvested, capital),
+      plan: planned,
+      planPct: changeOf(planned - capital, capital),
       taken: day.cumulativeWithdrawals,
+      takenPct: shareOf(day.cumulativeWithdrawals, capital),
     }
   })
-  const weeks = groupPnl(days, 'week').map((item) => ({ x: item.start, pnl: item.pnl }))
-  const months = groupPnl(days, 'month').map((item) => ({ x: item.start, pnl: item.pnl }))
+  const weeks = groupPnl(days, 'week').map((item) => ({
+    x: item.start,
+    pnl: item.pnl,
+    pnlPct: changeOf(item.pnl, item.opening),
+  }))
+  const months = groupPnl(days, 'month').map((item) => ({
+    x: item.start,
+    pnl: item.pnl,
+    pnlPct: changeOf(item.pnl, item.opening),
+  }))
 
   const references = [
     ...ledger.settings.levels.map((level) => ({
@@ -78,7 +94,7 @@ export function Analytics() {
 
   return (
     <>
-      <PageHeader title="Analytics" description="How the account has performed over the range you choose." />
+      <PageHeader title="Analytics" description="How the account has performed over the range you choose. Percentages compare with the balance at the start of the range, or of each day, week or month for its own result." />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Date range">
@@ -121,16 +137,16 @@ export function Analytics() {
             label="Net profit"
             value={signedUsd(metrics.netProfit)}
             tone={pnlTone(metrics.netProfit)}
-            hint={plural(metrics.days, 'recorded day')}
+            hint={`${changeOf(metrics.netProfit, capital)} in ${plural(metrics.days, 'recorded day')}`}
           />
-          <Stat label="Total gross profit" value={usd(metrics.grossProfit)} hint="Winning days only" />
-          <Stat label="Total withdrawals" value={usd(metrics.withdrawals)} />
-          <Stat label="Total reinvestment" value={usd(metrics.reinvestment)} />
+          <Stat label="Total gross profit" value={usd(metrics.grossProfit)} hint={`${shareOf(metrics.grossProfit, capital)}, winning days only`} />
+          <Stat label="Total withdrawals" value={usd(metrics.withdrawals)} hint={shareOf(metrics.withdrawals, capital)} />
+          <Stat label="Total reinvestment" value={usd(metrics.reinvestment)} hint={shareOf(metrics.reinvestment, capital)} />
           <Stat
             label="Net account growth"
             value={signedUsd(metrics.netGrowth)}
             tone={pnlTone(metrics.netGrowth)}
-            hint="Net profit − withdrawals"
+            hint={`${changeOf(metrics.netGrowth, capital)}, net profit − withdrawals`}
           />
           <Stat
             label="Winning days"
@@ -140,11 +156,11 @@ export function Analytics() {
           <Stat
             label="Losing days"
             value={metrics.losingDays}
-            hint={metrics.flatDays ? `${plural(metrics.flatDays, 'flat day')}` : undefined}
+            hint={`${shareOf(metrics.losingDays, metrics.days)} of days${metrics.flatDays ? `, ${plural(metrics.flatDays, 'flat day')}` : ''}`}
           />
-          <Stat label="Average daily profit" value={signedUsd(metrics.averageDay)} hint="All recorded days" />
-          <Stat label="Average winning day" value={usd(metrics.averageWin)} />
-          <Stat label="Average daily loss" value={usd(-metrics.averageLoss)} hint="Losing days only" />
+          <Stat label="Average daily profit" value={signedUsd(metrics.averageDay)} hint={`${changeOf(metrics.averageDay, capital)}, all recorded days`} />
+          <Stat label="Average winning day" value={usd(metrics.averageWin)} hint={shareOf(metrics.averageWin, capital)} />
+          <Stat label="Average daily loss" value={usd(-metrics.averageLoss)} hint={`${shareOf(-metrics.averageLoss, capital)}, losing days only`} />
           <Stat
             label="Profit factor"
             value={metrics.profitFactor === null ? '—' : metrics.profitFactor.toFixed(2)}
@@ -164,7 +180,7 @@ export function Analytics() {
           title="Account balance"
           subtitle="Closing balance, with capital milestones"
           className="lg:col-span-2"
-          columns={[dateColumn, { header: 'Closing balance', cell: (row) => usd(row.balance) }]}
+          columns={[dateColumn, { header: 'Closing balance', cell: (row) => <Amount below pct={row.balancePct}>{usd(row.balance)}</Amount> }]}
         >
           <TrendChart
             label="Line chart of closing account balance"
@@ -186,9 +202,9 @@ export function Analytics() {
           ]}
           columns={[
             dateColumn,
-            { header: 'Actual', cell: (row) => usd(row.balance) },
-            { header: 'Projected', cell: (row) => usd(row.plan) },
-            { header: 'Difference', cell: (row) => signedUsd(cents(row.balance - row.plan)) },
+            { header: 'Actual', cell: (row) => <Amount below pct={row.balancePct}>{usd(row.balance)}</Amount> },
+            { header: 'Projected', cell: (row) => <Amount below pct={row.planPct}>{usd(row.plan)}</Amount> },
+            { header: 'Difference', cell: (row) => <Amount below pct={changeOf(row.balance - row.plan, row.plan)}>{signedUsd(cents(row.balance - row.plan))}</Amount> },
           ]}
         >
           <TrendChart
@@ -212,9 +228,9 @@ export function Analytics() {
           ]}
           columns={[
             dateColumn,
-            { header: 'In the account', cell: (row) => usd(row.balance) },
-            { header: 'Withdrawn', cell: (row) => usd(row.taken) },
-            { header: 'Total wealth', cell: (row) => usd(cents(row.balance + row.taken)) },
+            { header: 'In the account', cell: (row) => <Amount below pct={row.balancePct}>{usd(row.balance)}</Amount> },
+            { header: 'Withdrawn', cell: (row) => <Amount below pct={row.takenPct}>{usd(row.taken)}</Amount> },
+            { header: 'Total wealth', cell: (row) => <Amount below pct={changeOf(row.balance + row.taken - capital, capital)}>{usd(cents(row.balance + row.taken))}</Amount> },
           ]}
         >
           <TrendChart
@@ -235,7 +251,7 @@ export function Analytics() {
           title="Daily profits and losses"
           subtitle="Gross result of each day"
           className="lg:col-span-2"
-          columns={[dateColumn, { header: 'P&L', cell: (row) => signedUsd(row.pnl) }]}
+          columns={[dateColumn, { header: 'P&L', cell: (row) => <Amount below pct={row.pnlPct}>{signedUsd(row.pnl)}</Amount> }]}
         >
           <PnlChart label="Bar chart of daily profit and loss" data={rows} name="P&L" {...dated} />
         </ChartCard>
@@ -248,7 +264,7 @@ export function Analytics() {
           emptyMessage={empty}
           columns={[
             { header: 'Week of', cell: (row) => longDate(row.x) },
-            { header: 'P&L', cell: (row) => signedUsd(row.pnl) },
+            { header: 'P&L', cell: (row) => <Amount below pct={row.pnlPct}>{signedUsd(row.pnl)}</Amount> },
           ]}
         >
           <PnlChart
@@ -267,7 +283,7 @@ export function Analytics() {
           emptyMessage={empty}
           columns={[
             { header: 'Month', cell: (row) => monthName(row.x) },
-            { header: 'P&L', cell: (row) => signedUsd(row.pnl) },
+            { header: 'P&L', cell: (row) => <Amount below pct={row.pnlPct}>{signedUsd(row.pnl)}</Amount> },
           ]}
         >
           <PnlChart
@@ -283,7 +299,7 @@ export function Analytics() {
           {...common}
           title="Total withdrawals"
           subtitle="Accumulated over the range"
-          columns={[dateColumn, { header: 'Withdrawn', cell: (row) => usd(row.withdrawn) }]}
+          columns={[dateColumn, { header: 'Withdrawn', cell: (row) => <Amount below pct={row.withdrawnPct}>{usd(row.withdrawn)}</Amount> }]}
         >
           <TrendChart
             label="Area chart of accumulated withdrawals"
@@ -297,7 +313,7 @@ export function Analytics() {
           {...common}
           title="Total reinvested profits"
           subtitle="Accumulated over the range, already part of the balance"
-          columns={[dateColumn, { header: 'Reinvested', cell: (row) => usd(row.reinvested) }]}
+          columns={[dateColumn, { header: 'Reinvested', cell: (row) => <Amount below pct={row.reinvestedPct}>{usd(row.reinvested)}</Amount> }]}
         >
           <TrendChart
             label="Area chart of accumulated reinvested profits"

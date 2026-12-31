@@ -109,7 +109,7 @@ export function drawdown(days: readonly LedgerDay[]): {
 export function groupPnl(
   days: readonly LedgerDay[],
   kind: 'week' | 'month',
-): { start: ISODate; pnl: number; target: number }[] {
+): { start: ISODate; opening: number; pnl: number; target: number }[] {
   const groups = new Map<ISODate, LedgerDay[]>()
   for (const day of days) {
     const start = kind === 'week' ? startOfWeek(day.date) : startOfMonth(day.date)
@@ -117,6 +117,7 @@ export function groupPnl(
   }
   return [...groups].map(([start, group]) => ({
     start,
+    opening: group[0]!.opening,
     pnl: sum(group.map((day) => day.grossPnl)),
     target: sum(group.map((day) => day.targets.grossProfit)),
   }))

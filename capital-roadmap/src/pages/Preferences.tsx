@@ -1,7 +1,16 @@
 import { Download, FileUp, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { NumberField } from '../components/NumberField'
-import { Button, Card, ConfirmDialog, Dialog, IconButton, Notice, PageHeader } from '../components/ui'
+import {
+  Amount,
+  Button,
+  Card,
+  ConfirmDialog,
+  Dialog,
+  IconButton,
+  Notice,
+  PageHeader,
+} from '../components/ui'
 import { parseBackup, serializeBackup } from '../data/backup'
 import { exportCsv, parseCsv, type SlashDateOrder } from '../data/csv'
 import { longDate } from '../domain/dates'
@@ -10,7 +19,8 @@ import { targetsFor } from '../domain/levels'
 import { cents } from '../domain/money'
 import type { LevelConfig, Settings, Workspace } from '../domain/types'
 import { MAX_AMOUNT, validateSettings } from '../domain/validation'
-import { plural, signedUsd, usd } from '../lib/format'
+import { changeOf, plural, shareOf, signedUsd, usd } from '../lib/format'
+import { ReportButton } from '../components/ReportButton'
 import { saveFile } from '../lib/saveFile'
 import { useAccount } from '../state/account'
 
@@ -115,7 +125,13 @@ function TradingSystem() {
                   ].map(([label, value]) => (
                     <div key={label as string}>
                       <dt className="text-faint">{label}</dt>
-                      <dd className="font-medium tabular-nums">{known ? usd(value as number) : '—'}</dd>
+                      <dd className="font-medium tabular-nums">
+                        {known ? (
+                          <Amount pct={shareOf(value as number, level.threshold)}>{usd(value as number)}</Amount>
+                        ) : (
+                          '—'
+                        )}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -125,7 +141,7 @@ function TradingSystem() {
         </div>
 
         <p className="mt-4 text-sm text-faint">
-          Saving recalculates targets, levels and limits for all recorded days. Recorded results and
+          Percentages are of each level's threshold. Saving recalculates targets, levels and limits for all recorded days. Recorded results and
           withdrawals never change.
           {draft.withdrawalPct === 100 &&
             ' Withdrawing 100% leaves no reinvestment, so the daily loss limit becomes $0.'}
@@ -184,7 +200,7 @@ function CurrentBalance() {
           ? 'Enter an amount above zero.'
           : difference === 0
             ? 'The difference is saved as an adjustment. It is not profit, loss or a withdrawal.'
-            : `Adds an adjustment of ${signedUsd(difference)}, kept out of your profit figures.`}
+            : `Adds an adjustment of ${signedUsd(difference)} (${changeOf(difference, ledger.balance)}), kept out of your profit figures.`}
       </p>
       {workspace.adjustments.length > 0 && (
         <ul className="mt-4 border-t">
@@ -285,6 +301,11 @@ function DataManagement() {
   }
 
   const actions: { title: string; text: string; buttons: ReactNode }[] = [
+    {
+      title: 'Printable report (PDF)',
+      text: 'Everything in the app on paper: balance, milestone dates, daily, weekly and monthly results, settings and the Compound table.',
+      buttons: <ReportButton />,
+    },
     {
       title: 'Daily results (CSV)',
       text: 'One row per day, for spreadsheets. Import needs the columns date and gross_pnl; withdrawal and note are optional.',

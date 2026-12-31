@@ -166,6 +166,24 @@ const barTone: Record<Tone, string> = {
   muted: 'bg-plan',
 }
 
+/** An amount with its percentage: beside it, or underneath in tables. */
+export function Amount({
+  pct,
+  below = false,
+  children,
+}: {
+  pct: string
+  below?: boolean
+  children: ReactNode
+}) {
+  return (
+    <span className={below ? '' : 'inline-flex flex-wrap items-baseline justify-end gap-x-1.5'}>
+      <span>{children}</span>
+      <span className={`font-normal text-faint ${below ? 'block text-xs' : 'text-[13px]'}`}>{pct}</span>
+    </span>
+  )
+}
+
 export function Meter({
   label,
   value,

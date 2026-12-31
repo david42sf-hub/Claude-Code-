@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^6.0.2",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

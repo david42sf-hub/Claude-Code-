@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { DayTable } from '../components/DayTable'
 import { RiskPanel } from '../components/RiskPanel'
 import { TargetLine } from '../components/TargetCard'
-import { Badge, Card, PageHeader, Row, Signed } from '../components/ui'
+import { Amount, Badge, Card, PageHeader, Row, Signed } from '../components/ui'
 import { longDate, monthName, startOfMonth } from '../domain/dates'
 import { cents } from '../domain/money'
-import { plural, signedUsd, usd } from '../lib/format'
+import { changeOf, plural, signedUsd, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 export function Daily() {
   const { ledger, session, today } = useAccount()
   const { day, targets, level } = session
+  const opening = day?.opening ?? ledger.balance
   const [month, setMonth] = useState('all')
   const months = [...new Set(ledger.days.map((item) => startOfMonth(item.date)))].reverse()
   const selected = months.includes(month) ? month : 'all'
@@ -34,10 +35,11 @@ export function Daily() {
               actual={day?.grossPnl ?? 0}
               target={targets.grossProfit}
               signed
+              capital={opening}
             />
             <div className="grid gap-6 sm:grid-cols-2">
-              <TargetLine label="Withdrawn" actual={day?.withdrawal ?? 0} target={targets.withdrawal} tone="out" />
-              <TargetLine label="Reinvested" actual={day?.reinvestment ?? 0} target={targets.reinvestment} />
+              <TargetLine label="Withdrawn" actual={day?.withdrawal ?? 0} target={targets.withdrawal} tone="out" capital={opening} />
+              <TargetLine label="Reinvested" actual={day?.reinvestment ?? 0} target={targets.reinvestment} capital={opening} />
             </div>
           </div>
           <dl className="mt-5 border-t pt-1">
@@ -45,19 +47,27 @@ export function Daily() {
               label="Difference from target"
               value={
                 day ? (
-                  <Signed value={day.grossPnl - targets.grossProfit}>
-                    {signedUsd(cents(day.grossPnl - targets.grossProfit))}
-                  </Signed>
+                  <Amount pct={changeOf(day.grossPnl - targets.grossProfit, opening)}>
+                    <Signed value={day.grossPnl - targets.grossProfit}>
+                      {signedUsd(cents(day.grossPnl - targets.grossProfit))}
+                    </Signed>
+                  </Amount>
                 ) : (
                   '—'
                 )
               }
             />
-            <Row label="Opening balance" value={usd(day?.opening ?? ledger.balance)} />
-            <Row label="Closing balance" value={day ? usd(day.closing) : '—'} />
+            <Row label="Opening balance" value={usd(opening)} />
+            <Row label="Closing balance" value={
+                day ? (
+                  <Amount pct={changeOf(day.closing - opening, opening)}>{usd(day.closing)}</Amount>
+                ) : (
+                  '—'
+                )
+              } />
           </dl>
         </Card>
-        <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} showMethod />
+        <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} capital={opening} showMethod />
       </div>
 
       <Card

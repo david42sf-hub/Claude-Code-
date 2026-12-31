@@ -25,6 +25,7 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Losing days** have no withdrawal and no reinvestment.
 - **Levels** depend on the highest balance reached before the session. Crossing a threshold takes effect on the next trading day. Losses never lower the level; a manual choice in Settings applies from its date onward.
 - **Targets**: gross profit = trades × minis × profit per trade. Withdrawal and reinvestment split it by percentage. Maximum daily loss = reinvestment target × multiplier.
+- **Percentages** compare an amount with the balance the day, week or month opened with. Totals and growth compare with the starting capital, and level parameters with the level's threshold.
 - **Weeks and months** add up each recorded day at its own level. Planned days without a result use the level in force at the end of the period. If more days are recorded than planned, all of them count.
 - **Daily risk** = the day's realized net loss ÷ limit. A profit uses no capacity and does not raise the limit. Warning at 75%, critical at 90%, breached at 100%.
 - **Maximum drawdown** is measured on accumulated P&L, so withdrawals and deposits don't count as drawdown.
@@ -35,6 +36,8 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Compound** is a fixed theoretical table for 2027: $20,000 growing 2% every trading day, 95% reinvested and 5% cashed out. It is separate from the account and its levels. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
 
 ## Data
+
+**Download PDF** (sidebar and Settings) creates a printable report with everything: summary, milestone dates, daily, weekly and monthly results, settings and the Compound table. `src/domain/report.ts` decides the contents and `src/lib/reportPdf.ts` lays them out.
 
 Records are saved in the browser's LocalStorage. They stay in that browser: use **Settings → Download backup** regularly. Demo data lives in a separate slot and never mixes with real records.
 

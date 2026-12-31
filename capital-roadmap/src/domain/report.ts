@@ -1,0 +1,316 @@
+import { changeOf, percent, plural, shareOf, signedUsd, usd, usdRound } from '../lib/format'
+import { computeMetrics } from './analytics'
+import { COMPOUND_2027, compoundDays, compoundTotals, groupCompound, type CompoundRow } from './compound'
+import { mediumDate, monthName } from './dates'
+import { capitalProgress, currentSession, type Ledger } from './ledger'
+import { targetsFor } from './levels'
+import { cents, percentOf } from './money'
+import { listPeriods, type Period, type PeriodKind } from './periods'
+import { RELIABLE_PACE_DAYS, forecastGoals, simulate } from './projection'
+import type { ISODate, Workspace } from './types'
+
+export interface ReportTable {
+  title?: string
+  /** Without a head, the rows are label and value pairs. */
+  head?: string[]
+  rows: string[][]
+  /** Columns of text, aligned left. The first one always is. */
+  text?: number[]
+}
+
+export interface ReportSection {
+  title: string
+  intro?: string
+  tables: ReportTable[]
+  newPage?: boolean
+}
+
+export interface Report {
+  title: string
+  date: string
+  isDemo: boolean
+  sections: ReportSection[]
+}
+
+const money = (value: number) => usd(cents(value))
+
+/** Everything the app knows about the account, laid out for paper. */
+export function buildReport(
+  workspace: Workspace,
+  ledger: Ledger,
+  today: ISODate,
+  isDemo: boolean,
+): Report {
+  const { settings } = ledger
+  const session = currentSession(ledger, today)
+  const progress = capitalProgress(ledger)
+  const forecast = forecastGoals(ledger, session, today)
+  const metrics = computeMetrics(ledger.days)
+  const goals = new Map(forecast.goals.map((goal) => [goal.amount, goal]))
+  const plan = simulate({
+    settings,
+    startBalance: settings.startingBalance,
+    days: settings.tradingDaysPerYear,
+  })
+  const count = ledger.days.length
+  const start = ledger.startingBalance
+  const pair = (amount: string, pct: string) => `${amount} (${pct})`
+
+  const summary: ReportSection = {
+    title: 'Account summary',
+    intro: 'Percentages compare with the starting capital unless noted.',
+    tables: [
+      {
+        rows: [
+          ['Current balance', pair(usd(ledger.balance), changeOf(ledger.balance - start, start))],
+          ['Starting balance', usd(ledger.startingBalance)],
+          ['Active level', `Level ${session.level.id}${session.isManual ? ' (set by hand)' : ''}`],
+          [
+            'Next milestone',
+            progress.next ? `${usd(progress.next.amount)} (${usd(progress.toNext)} to go, ${changeOf(progress.toNext, ledger.balance)})` : 'Final goal reached',
+          ],
+          ['Progress to the final goal', percent(progress.overallPct)],
+          ['Total net profit', pair(signedUsd(ledger.netProfit), changeOf(ledger.netProfit, start))],
+          ['Total withdrawn', pair(usd(ledger.totalWithdrawals), shareOf(ledger.totalWithdrawals, start))],
+          ['Total reinvested', pair(usd(ledger.totalReinvestment), shareOf(ledger.totalReinvestment, start))],
+          ['Net growth after withdrawals', pair(signedUsd(ledger.netGrowth), changeOf(ledger.netGrowth, start))],
+          ['Total wealth (balance + withdrawals)', pair(usd(ledger.totalWealth), shareOf(ledger.totalWealth, start))],
+          ['Recorded days', String(count)],
+          ...(count
+            ? [
+                ['Winning / losing days', `${metrics.winningDays} / ${metrics.losingDays}`],
+                ['Win rate', percent(metrics.winRate)],
+                ['Average day', pair(signedUsd(metrics.averageDay), changeOf(metrics.averageDay, start))],
+                ['Average winning day', pair(usd(metrics.averageWin), shareOf(metrics.averageWin, start))],
+                ['Average losing day', pair(usd(-metrics.averageLoss), shareOf(-metrics.averageLoss, start))],
+                [
+                  'Profit factor',
+                  metrics.profitFactor === null ? 'No losing days yet' : metrics.profitFactor.toFixed(2),
+                ],
+                ['Maximum drawdown', pair(usd(-metrics.maxDrawdown), `${percent(metrics.maxDrawdownPct)} from peak`)],
+              ]
+            : []),
+        ],
+      },
+    ],
+  }
+
+  const roadmap: ReportSection = {
+    title: 'Capital roadmap and dates',
+    intro: forecast.pace
+      ? `Estimated dates assume your results so far continue (${plural(count, 'recorded day')}). They are theoretical, not guaranteed.${count < RELIABLE_PACE_DAYS ? ` Early estimate: it settles after about ${RELIABLE_PACE_DAYS} days.` : ''}`
+      : 'Record your first result to get estimated dates based on your own trading.',
+    tables: [
+      {
+        head: ['Milestone', 'Growth', 'Unlocks', 'Status', 'Date at your pace', 'If every target is met'],
+        text: [2, 3],
+        rows: progress.milestones.map(({ amount, level, reached, reachedOn }) => {
+          const goal = goals.get(amount)
+          return [
+            usd(amount),
+            changeOf(amount - start, start),
+            level ? `Level ${level.id}` : 'Final goal',
+            reached ? 'Reached' : 'Pending',
+            reached
+              ? reachedOn
+                ? mediumDate(reachedOn)
+                : 'Starting capital'
+              : goal?.atPace
+                ? mediumDate(goal.atPace)
+                : forecast.pace
+                  ? 'Not at this pace'
+                  : '-',
+            goal?.atPlan ? mediumDate(goal.atPlan) : '-',
+          ]
+        }),
+      },
+      {
+        title: 'Daily parameters of each level (% of its threshold)',
+        head: ['Level', 'From', 'Trades', 'Minis', 'Gross profit', 'Withdraw', 'Reinvest', 'Max loss'],
+        rows: settings.levels.map((level) => {
+          const targets = targetsFor(level, settings)
+          return [
+            `Level ${level.id}`,
+            usd(level.threshold),
+            String(level.tradesPerDay),
+            String(level.minis),
+            pair(usd(targets.grossProfit), shareOf(targets.grossProfit, level.threshold)),
+            pair(usd(targets.withdrawal), shareOf(targets.withdrawal, level.threshold)),
+            pair(usd(targets.reinvestment), shareOf(targets.reinvestment, level.threshold)),
+            pair(usd(-targets.maxLoss), shareOf(-targets.maxLoss, level.threshold)),
+          ]
+        }),
+      },
+    ],
+  }
+
+  const daily: ReportSection = {
+    title: 'Daily results',
+    intro: count
+      ? 'P&L % compares with the balance the day opened with. Growth compares the closing balance with the starting capital.'
+      : 'No results recorded yet.',
+    tables: count
+      ? [
+          {
+            head: ['Date', 'Level', 'Target', 'P&L', 'P&L %', 'Withdrawn', 'Reinvested', 'Limit used', 'Balance', 'Growth', 'Note'],
+            text: [10],
+            rows: ledger.days.map((day) => [
+              mediumDate(day.date),
+              String(day.level.id),
+              usd(day.targets.grossProfit),
+              signedUsd(day.grossPnl),
+              changeOf(day.grossPnl, day.opening),
+              usd(day.withdrawal),
+              usd(day.reinvestment),
+              percent(percentOf(day.loss, day.targets.maxLoss), 0),
+              usd(day.closing),
+              changeOf(day.closing - start, start),
+              day.record.note,
+            ]),
+          },
+        ]
+      : [],
+  }
+
+  const periodTable = (kind: PeriodKind, title: string): ReportTable => ({
+    title,
+    head: [kind === 'week' ? 'Week' : 'Month', 'Days', 'Target', '% of target', 'P&L', 'P&L %', 'Withdrawn', 'Reinvested', 'Losses', 'Balance', 'Growth'],
+    rows: listPeriods(ledger, kind, today).map((period: Period) => [
+      kind === 'week' ? `${mediumDate(period.start)} - ${mediumDate(period.end)}` : period.label,
+      `${period.days.length}/${period.plannedDays}`,
+      usd(period.targets.grossProfit),
+      percent(period.achievedPct, 0),
+      signedUsd(period.pnl),
+      changeOf(period.pnl, period.opening),
+      usd(period.withdrawals),
+      usd(period.reinvestment),
+      usd(-period.losses),
+      usd(period.closing),
+      changeOf(period.closing - start, start),
+    ]),
+  })
+
+  const changes: ReportTable[] = [
+    ...(workspace.adjustments.length
+      ? [
+          {
+            title: 'Balance adjustments',
+            head: ['Date', 'Amount', 'Note'],
+            text: [2],
+            rows: workspace.adjustments.map((item) => [mediumDate(item.date), signedUsd(item.amount), item.note]),
+          },
+        ]
+      : []),
+    ...(workspace.levelOverrides.length
+      ? [
+          {
+            title: 'Level choices made by hand',
+            head: ['From', 'Level'],
+            text: [1],
+            rows: workspace.levelOverrides.map((item) => [
+              mediumDate(item.from),
+              item.levelId === null ? 'Automatic' : `Level ${item.levelId}`,
+            ]),
+          },
+        ]
+      : []),
+  ]
+
+  return {
+    title: 'Trading Capital Roadmap',
+    date: mediumDate(today),
+    isDemo,
+    sections: [
+      summary,
+      roadmap,
+      daily,
+      {
+        title: 'Weekly and monthly results',
+        tables: [periodTable('week', 'By week'), periodTable('month', 'By month')],
+      },
+      {
+        title: 'Settings and yearly projection',
+        intro: `The projection assumes ${plural(settings.tradingDaysPerYear, 'trading day')} from ${usd(settings.startingBalance)} with every target met and no losing days: a ceiling, not a forecast.`,
+        tables: [
+          {
+            title: 'Projection',
+            rows: [
+              ['Final balance', pair(usdRound(plan.final.balance), changeOf(plan.final.balance - settings.startingBalance, settings.startingBalance))],
+              ['Withdrawals', pair(usdRound(plan.final.withdrawals), shareOf(plan.final.withdrawals, settings.startingBalance))],
+              ['Profit before withdrawals', pair(usdRound(plan.final.profit), changeOf(plan.final.profit, settings.startingBalance))],
+              ['Total wealth', pair(usdRound(plan.wealth), changeOf(plan.wealth - settings.startingBalance, settings.startingBalance))],
+            ],
+          },
+          {
+            title: 'Settings',
+            rows: [
+              ['Profit per trade, per mini', usd(settings.profitPerTradePerMini)],
+              ['Withdrawal', percent(settings.withdrawalPct)],
+              ['Maximum daily loss', `Reinvestment target x ${settings.lossMultiplier}`],
+              [
+                'Trading days a week / month / year',
+                `${settings.tradingDaysPerWeek} / ${settings.tradingDaysPerMonth} / ${settings.tradingDaysPerYear}`,
+              ],
+              ['Final goal', usd(settings.finalGoal)],
+            ],
+          },
+          ...changes,
+        ],
+      },
+      compoundSection(progress.milestones.map((item) => item.amount)),
+    ],
+  }
+}
+
+function compoundSection(milestones: number[]): ReportSection {
+  const plan = COMPOUND_2027
+  const days = compoundDays(plan)
+  const totals = compoundTotals(days)
+  const grown = (balance: number) => changeOf(balance - plan.startBalance, plan.startBalance)
+  const amounts = (row: CompoundRow) => [
+    money(row.earnings),
+    shareOf(row.earnings, row.balance - row.reinvested, 2),
+    money(row.reinvested),
+    money(row.cashOut),
+    money(row.accumulated),
+    money(row.balance),
+    grown(row.balance),
+  ]
+  const head = ['Earnings', 'Gain %', `Reinvested (${plan.reinvestPct}%)`, 'Cash out', 'Total reinvested', 'Balance', 'Growth']
+  return {
+    title: 'Compound',
+    newPage: true,
+    intro: `${usd(plan.startBalance)} growing ${percent(plan.dailyPct)} every trading day of 2027, with ${percent(plan.reinvestPct)} reinvested. Theoretical: it assumes no losing days and is separate from your account. Gain % compares with the opening balance of that day, week or month; growth, with the starting capital.`,
+    tables: [
+      {
+        rows: [
+          ['Final balance', `${usd(days.at(-1)!.balance)} (${grown(days.at(-1)!.balance)})`],
+          ['Total earnings', `${usd(totals.earnings)} (${shareOf(totals.earnings, plan.startBalance)})`],
+          ['Total reinvested', `${usd(totals.reinvested)} (${shareOf(totals.reinvested, totals.earnings)} of earnings)`],
+          ['Total cash out', `${usd(totals.cashOut)} (${shareOf(totals.cashOut, totals.earnings)} of earnings)`],
+          ...milestones.flatMap((amount) => {
+            const reached = amount > plan.startBalance && days.find((row) => row.balance >= amount)
+            return reached
+              ? [[`Reaches ${usd(amount)} (${grown(amount)})`, `${mediumDate(reached.date)} (trading day ${reached.day})`]]
+              : []
+          }),
+        ],
+      },
+      {
+        title: 'By month',
+        head: ['Month', ...head],
+        rows: groupCompound(days, 'month').map((row) => [monthName(row.date), ...amounts(row)]),
+      },
+      {
+        title: 'By week',
+        head: ['Week ending', ...head],
+        rows: groupCompound(days, 'week').map((row) => [mediumDate(row.date), ...amounts(row)]),
+      },
+      {
+        title: 'By day',
+        head: ['Date', 'Day', ...head],
+        rows: days.map((row) => [mediumDate(row.date), String(row.day), ...amounts(row)]),
+      },
+    ],
+  }
+}

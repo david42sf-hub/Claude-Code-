@@ -1,8 +1,8 @@
 import { CircleCheck, OctagonX, ShieldAlert, TriangleAlert } from 'lucide-react'
 import type { Session } from '../domain/ledger'
 import { RISK_CRITICAL_PCT, RISK_WARNING_PCT, riskStatus, type RiskState } from '../domain/risk'
-import { percent, usd } from '../lib/format'
-import { Badge, Card, Meter, Notice, Row, type Tone } from './ui'
+import { percent, shareOf, usd } from '../lib/format'
+import { Amount, Badge, Card, Meter, Notice, Row, type Tone } from './ui'
 
 const STATES: Record<RiskState, { label: string; tone: Tone; icon: typeof CircleCheck }> = {
   clear: { label: 'No loss today', tone: 'up', icon: CircleCheck },
@@ -25,10 +25,13 @@ export function RiskBadge({ state }: { state: RiskState }) {
 export function RiskPanel({
   session,
   multiplier,
+  capital,
   showMethod = false,
 }: {
   session: Session
   multiplier: number
+  /** Balance the day opened with. */
+  capital: number
   /** Spells out how usage is calculated. */
   showMethod?: boolean
 }) {
@@ -43,10 +46,12 @@ export function RiskPanel({
           <p className={`mt-1 text-3xl font-semibold tracking-tight ${risk.state === 'breached' ? 'text-down' : ''}`}>
             {usd(risk.remaining)}
           </p>
+          <p className="mt-0.5 text-sm text-faint">{shareOf(risk.remaining, capital)} of the balance</p>
         </div>
         <div className="text-right">
           <p className="text-sm text-muted">Maximum daily loss</p>
           <p className="mt-1 text-xl font-semibold tracking-tight">{usd(-risk.limit)}</p>
+          <p className="mt-0.5 text-sm text-faint">{shareOf(risk.limit, capital)} of the balance</p>
         </div>
       </div>
       <Meter
@@ -81,8 +86,10 @@ export function RiskPanel({
       )}
 
       <dl className="mt-4 border-t pt-1">
-        <Row label="Realized result today" value={day ? usd(day.grossPnl) : 'Not recorded'} />
-        <Row label="Loss counted against the limit" value={usd(risk.loss)} />
+        <Row label="Realized result today" value={
+            day ? <Amount pct={shareOf(day.grossPnl, capital)}>{usd(day.grossPnl)}</Amount> : 'Not recorded'
+          } />
+        <Row label="Loss counted against the limit" value={<Amount pct={shareOf(risk.loss, capital)}>{usd(risk.loss)}</Amount>} />
         <Row
           label={`Reinvestment target × ${multiplier}`}
           value={`${usd(targets.reinvestment)} × ${multiplier} = ${usd(targets.maxLoss)}`}

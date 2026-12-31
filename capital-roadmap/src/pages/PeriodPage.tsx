@@ -3,11 +3,11 @@ import { useState } from 'react'
 import { ChartCard } from '../components/charts/ChartCard'
 import { COLORS, PnlChart, TrendChart } from '../components/charts/charts'
 import { TargetLine } from '../components/TargetCard'
-import { Card, DataTable, IconButton, Meter, PageHeader, Row, Signed, type Column } from '../components/ui'
+import { Amount, Card, DataTable, IconButton, Meter, PageHeader, Row, Signed, type Column } from '../components/ui'
 import { formatDate, longDate, monthName, shortDate } from '../domain/dates'
 import { cents, percentOf } from '../domain/money'
 import { listPeriods, periodBalanceSeries, type Period, type PeriodKind } from '../domain/periods'
-import { percent, plural, signedUsd, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, signedUsd, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 const COPY = {
@@ -39,13 +39,22 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
   const balanceRows = periodBalanceSeries(period).map((point, position) => ({
     x: position === 0 ? 'open' : point.date,
     balance: point.balance,
+    balancePct: changeOf(point.balance - period.opening, period.opening),
   }))
-  const dayRows = days.map((day) => ({ x: day.date, pnl: day.grossPnl, target: day.targets.grossProfit }))
+  const dayRows = days.map((day) => ({
+    x: day.date,
+    pnl: day.grossPnl,
+    pnlPct: changeOf(day.grossPnl, day.opening),
+    target: day.targets.grossProfit,
+    targetPct: shareOf(day.targets.grossProfit, day.opening),
+  }))
   const formatOpen = (format: (x: string) => string) => (x: string) => (x === 'open' ? 'Open' : format(x))
   const historyRows = periods.map((item) => ({
     x: item.start,
     pnl: item.pnl,
+    pnlPct: changeOf(item.pnl, item.opening),
     target: item.targets.grossProfit,
+    targetPct: shareOf(item.targets.grossProfit, item.opening),
   }))
   const formatPeriod = (x: string) =>
     kind === 'month' ? formatDate(x, { month: 'short', year: '2-digit' }) : shortDate(x)
@@ -53,14 +62,14 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
   const historyColumns: Column<Period>[] = [
     { header: kind === 'month' ? 'Month' : 'Week', cell: (p) => p.label },
     { header: 'Days', cell: (p) => `${p.days.length}/${p.plannedDays}` },
-    { header: 'Target', cell: (p) => usd(p.targets.grossProfit) },
-    { header: 'Actual P&L', cell: (p) => <Signed value={p.pnl}>{signedUsd(p.pnl)}</Signed> },
+    { header: 'Target', cell: (p) => <Amount below pct={shareOf(p.targets.grossProfit, p.opening)}>{usd(p.targets.grossProfit)}</Amount> },
+    { header: 'Actual P&L', cell: (p) => <Amount below pct={changeOf(p.pnl, p.opening)}><Signed value={p.pnl}>{signedUsd(p.pnl)}</Signed></Amount> },
     { header: '% of target', cell: (p) => percent(p.achievedPct, 0) },
-    { header: 'Withdrawn', cell: (p) => usd(p.withdrawals) },
-    { header: 'Reinvested', cell: (p) => usd(p.reinvestment) },
-    { header: 'Losses', cell: (p) => usd(-p.losses) },
-    { header: 'Net growth', cell: (p) => <Signed value={p.netGrowth}>{signedUsd(p.netGrowth)}</Signed> },
-    { header: 'Closing balance', cell: (p) => usd(p.closing) },
+    { header: 'Withdrawn', cell: (p) => <Amount below pct={shareOf(p.withdrawals, p.opening)}>{usd(p.withdrawals)}</Amount> },
+    { header: 'Reinvested', cell: (p) => <Amount below pct={shareOf(p.reinvestment, p.opening)}>{usd(p.reinvestment)}</Amount> },
+    { header: 'Losses', cell: (p) => <Amount below pct={shareOf(-p.losses, p.opening)}>{usd(-p.losses)}</Amount> },
+    { header: 'Net growth', cell: (p) => <Amount below pct={changeOf(p.netGrowth, p.opening)}><Signed value={p.netGrowth}>{signedUsd(p.netGrowth)}</Signed></Amount> },
+    { header: 'Closing balance', cell: (p) => <Amount below pct={changeOf(p.closing - ledger.startingBalance, ledger.startingBalance)}>{usd(p.closing)}</Amount> },
   ]
 
   return (
@@ -108,6 +117,7 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
               actual={period.pnl}
               target={targets.grossProfit}
               signed
+              capital={period.opening}
               hint={
                 days.length
                   ? `Recorded days alone: ${percent(period.pacePct, 0)} of their ${usd(period.targetToDate)} target`
@@ -115,18 +125,19 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
               }
             />
             <div className="grid gap-7 sm:grid-cols-2">
-              <TargetLine label="Withdrawals" actual={period.withdrawals} target={targets.withdrawal} tone="out" />
-              <TargetLine label="Reinvestment" actual={period.reinvestment} target={targets.reinvestment} />
+              <TargetLine label="Withdrawals" actual={period.withdrawals} target={targets.withdrawal} tone="out" capital={period.opening} />
+              <TargetLine label="Reinvestment" actual={period.reinvestment} target={targets.reinvestment} capital={period.opening} />
             </div>
             <div>
               <div className="flex items-baseline justify-between gap-3 text-sm text-muted">
                 <span>Losses on losing days</span>
-                <span className="tabular-nums">{percent(percentOf(period.losses, targets.maxLoss), 0)}</span>
+                <span className="tabular-nums">{percent(percentOf(period.losses, targets.maxLoss), 0)} of maximum</span>
               </div>
               <p className="mt-1 mb-2.5 flex flex-wrap items-baseline gap-x-2">
                 <span className="text-xl font-semibold tracking-tight">{usd(-period.losses)}</span>
+                <span className="text-sm font-medium text-muted">{shareOf(-period.losses, period.opening)}</span>
                 <span className="text-sm text-faint">
-                  theoretical maximum {usd(-targets.maxLoss)}
+                  theoretical maximum {usd(-targets.maxLoss)} ({shareOf(-targets.maxLoss, period.opening)})
                 </span>
               </p>
               <Meter
@@ -147,22 +158,27 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
               <Row label="Opening balance" value={usd(period.opening)} />
               <Row
                 label="Gross profit or loss"
-                value={<Signed value={period.pnl}>{signedUsd(period.pnl)}</Signed>}
+                value={
+                  <Amount pct={changeOf(period.pnl, period.opening)}>
+                    <Signed value={period.pnl}>{signedUsd(period.pnl)}</Signed>
+                  </Amount>
+                }
               />
-              <Row label="Withdrawals" value={usd(-period.withdrawals)} />
+              <Row label="Withdrawals" value={<Amount pct={shareOf(-period.withdrawals, period.opening)}>{usd(-period.withdrawals)}</Amount>} />
               {period.adjustments !== 0 && (
-                <Row label="Balance adjustments" value={signedUsd(period.adjustments)} />
+                <Row label="Balance adjustments" value={<Amount pct={changeOf(period.adjustments, period.opening)}>{signedUsd(period.adjustments)}</Amount>} />
               )}
               <Row
                 label="Net capital growth"
                 value={
-                  <Signed value={period.netGrowth}>
-                    {signedUsd(period.netGrowth)}
-                    {period.opening > 0 && ` (${percent(percentOf(period.netGrowth, period.opening))})`}
-                  </Signed>
+                  <Amount pct={changeOf(period.netGrowth, period.opening)}>
+                    <Signed value={period.netGrowth}>{signedUsd(period.netGrowth)}</Signed>
+                  </Amount>
                 }
               />
-              <Row label={isCurrent ? 'Current balance' : 'Closing balance'} value={usd(period.closing)} />
+              <Row label={isCurrent ? 'Current balance' : 'Closing balance'} value={
+                  <Amount pct={changeOf(period.closing - period.opening, period.opening)}>{usd(period.closing)}</Amount>
+                } />
             </dl>
           </Card>
           <Card title="How the target is built">
@@ -173,7 +189,11 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
                   <Row
                     key={slice.level.id}
                     label={`Level ${slice.level.id}: ${plural(count, 'day')} × ${usd(slice.perDay.grossProfit)}`}
-                    value={usd(count * slice.perDay.grossProfit)}
+                    value={
+                      <Amount pct={shareOf(count * slice.perDay.grossProfit, targets.grossProfit, 0)}>
+                        {usd(count * slice.perDay.grossProfit)}
+                      </Amount>
+                    }
                   />
                 )
               })}
@@ -197,7 +217,7 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
           emptyMessage={`No results recorded this ${noun}.`}
           columns={[
             { header: 'Date', cell: (row) => formatOpen(longDate)(row.x) },
-            { header: 'Balance', cell: (row) => usd(row.balance) },
+            { header: 'Balance', cell: (row) => <Amount below pct={row.balancePct}>{usd(row.balance)}</Amount> },
           ]}
         >
           <TrendChart
@@ -216,8 +236,8 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
           emptyMessage={`No results recorded this ${noun}.`}
           columns={[
             { header: 'Date', cell: (row) => longDate(row.x) },
-            { header: 'Actual P&L', cell: (row) => signedUsd(row.pnl) },
-            { header: 'Target', cell: (row) => usd(row.target) },
+            { header: 'Actual P&L', cell: (row) => <Amount below pct={row.pnlPct}>{signedUsd(row.pnl)}</Amount> },
+            { header: 'Target', cell: (row) => <Amount below pct={row.targetPct}>{usd(row.target)}</Amount> },
           ]}
         >
           <PnlChart
@@ -243,8 +263,8 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
           rowKey={(row) => row.x}
           columns={[
             { header: 'Month', cell: (row) => monthName(row.x) },
-            { header: 'Actual P&L', cell: (row) => signedUsd(row.pnl) },
-            { header: 'Target', cell: (row) => usd(row.target) },
+            { header: 'Actual P&L', cell: (row) => <Amount below pct={row.pnlPct}>{signedUsd(row.pnl)}</Amount> },
+            { header: 'Target', cell: (row) => <Amount below pct={row.targetPct}>{usd(row.target)}</Amount> },
           ]}
         >
           <PnlChart
@@ -265,6 +285,10 @@ export function PeriodPage({ kind }: { kind: PeriodKind }) {
           rows={periods.toReversed()}
           rowKey={(item) => item.start}
         />
+        <p className="mt-4 text-sm text-faint">
+          Percentages under each amount compare it with the balance the {noun} opened with. The one
+          under the closing balance is the growth since your starting capital.
+        </p>
       </Card>
     </>
   )

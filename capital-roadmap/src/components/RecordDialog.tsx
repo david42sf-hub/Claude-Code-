@@ -5,10 +5,10 @@ import { cents, parseMoney, percentOf } from '../domain/money'
 import { riskStatus } from '../domain/risk'
 import type { DailyRecord, ISODate } from '../domain/types'
 import { MAX_NOTE_LENGTH, recordProblem } from '../domain/validation'
-import { percent, signedUsd, usd } from '../lib/format'
+import { changeOf, percent, signedUsd, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 import { RiskBadge } from './RiskPanel'
-import { Button, Dialog, Field, Notice, Row, pnlTone } from './ui'
+import { Amount, Button, Dialog, Field, Notice, Row, pnlTone } from './ui'
 
 type Open = (options?: { date?: ISODate }) => void
 const RecordDialogContext = createContext<Open>(() => {})
@@ -236,7 +236,12 @@ function RecordDialog({ initialDate, onClose }: { initialDate: ISODate; onClose:
         {preview && (
           <dl className="rounded-md bg-page px-4 py-2" aria-live="polite">
             <Row label="Opening balance" value={usd(preview.opening)} />
-            <Row label="Closing balance" value={usd(preview.closing)} />
+            <Row label="Result on that balance" value={changeOf(preview.grossPnl, preview.opening)} tone={pnlTone(preview.grossPnl)} />
+            <Row label="Closing balance" value={
+                <Amount pct={changeOf(preview.closing - preview.opening, preview.opening)}>
+                  {usd(preview.closing)}
+                </Amount>
+              } />
             <Row
               label={`Versus Level ${preview.level.id} target of ${usd(preview.targets.grossProfit)}`}
               value={`${signedUsd(cents(preview.grossPnl - preview.targets.grossProfit))} (${percent(percentOf(preview.grossPnl, preview.targets.grossProfit), 0)})`}

@@ -15,10 +15,11 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { usd } from '../lib/format'
+import { changeOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 import type { Route } from '../state/useRoute'
 import { useRecordDialog } from './RecordDialog'
+import { ReportButton } from './ReportButton'
 import { Button, ConfirmDialog, IconButton, Notice } from './ui'
 
 const NAV: { route: Route; label: string; icon: typeof Gauge }[] = [
@@ -92,6 +93,9 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
       <dt className="text-faint">{isDemo ? 'Demo balance' : 'Balance'}</dt>
       <dd className="font-semibold">
         {usd(ledger.balance)} <span className="font-normal text-muted">Level {session.level.id}</span>
+        <span className="block font-normal text-muted">
+          {changeOf(ledger.balance - ledger.startingBalance, ledger.startingBalance)} since the start
+        </span>
       </dd>
     </dl>
   )
@@ -118,6 +122,7 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             {session.day ? <Pencil size={15} aria-hidden /> : <Plus size={16} aria-hidden />}
             {recordLabel}
           </Button>
+          <ReportButton />
         </div>
       </aside>
 
@@ -148,7 +153,10 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
             </IconButton>
           </div>
           <Navigation route={route} onNavigate={() => setMenuOpen(false)} />
-          <div className="mt-auto pb-2">{status}</div>
+          <div className="mt-auto grid gap-4 pb-2">
+            {status}
+            <ReportButton />
+          </div>
         </div>
       </dialog>
 

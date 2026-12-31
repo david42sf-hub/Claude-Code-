@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 import { ChartCard } from '../components/charts/ChartCard'
 import { COLORS, TrendChart } from '../components/charts/charts'
 import { NumberField } from '../components/NumberField'
-import { Button, Card, DataTable, Notice, PageHeader, ProjectionBadge, Stat } from '../components/ui'
+import { Amount, Button, Card, DataTable, Notice, PageHeader, ProjectionBadge, Stat } from '../components/ui'
 import { targetsFor } from '../domain/levels'
 import { paceFromHistory, simulate, type Scenario, type Simulation } from '../domain/projection'
 import type { Settings } from '../domain/types'
-import { percent, plural, usd, usdRound } from '../lib/format'
+import { changeOf, percent, plural, shareOf, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
 
 export interface ProjectionInputs {
@@ -210,11 +210,14 @@ function Results({
   setScenario: (patch: Partial<Scenario>) => void
   usePace: (() => void) | null
 }) {
-  const { scenario } = inputs
+  const { scenario, startingCapital } = inputs
+  const grown = (balance: number) => changeOf(balance - startingCapital, startingCapital)
   const rows = plan.points.map((point, index) => ({
     x: String(point.day),
     plan: point.balance,
+    planPct: grown(point.balance),
     scenario: alternative.points[index]!.balance,
+    scenarioPct: grown(alternative.points[index]!.balance),
   }))
   const duration = (day: number | null) => {
     if (day === null) return 'Not reached'
@@ -233,11 +236,11 @@ function Results({
     (1 - winShare) * firstTargets.maxLoss * (scenario.lossPct / 100)
 
   const compare: { label: string; pick: (sim: Simulation) => ReactNode }[] = [
-    { label: 'Final account balance', pick: (sim) => usdRound(sim.final.balance) },
-    { label: 'Total withdrawals', pick: (sim) => usdRound(sim.final.withdrawals) },
-    { label: 'Total profit before withdrawals', pick: (sim) => usdRound(sim.final.profit) },
-    { label: 'Total accumulated wealth', pick: (sim) => usdRound(sim.wealth) },
-    { label: 'Winning and losing days', pick: (sim) => `${sim.winningDays} / ${sim.losingDays}` },
+    { label: 'Final account balance', pick: (sim) => <Amount below pct={grown(sim.final.balance)}>{usdRound(sim.final.balance)}</Amount> },
+    { label: 'Total withdrawals', pick: (sim) => <Amount below pct={shareOf(sim.final.withdrawals, startingCapital)}>{usdRound(sim.final.withdrawals)}</Amount> },
+    { label: 'Total profit before withdrawals', pick: (sim) => <Amount below pct={changeOf(sim.final.profit, startingCapital)}>{usdRound(sim.final.profit)}</Amount> },
+    { label: 'Total accumulated wealth', pick: (sim) => <Amount below pct={grown(sim.wealth)}>{usdRound(sim.wealth)}</Amount> },
+    { label: 'Winning and losing days', pick: (sim) => <Amount below pct={`${shareOf(sim.winningDays, sim.winningDays + sim.losingDays, 0)} winning`}>{`${sim.winningDays} / ${sim.losingDays}`}</Amount> },
     ...plan.milestones.slice(1).map((milestone, index) => ({
       label: `Reaches ${usd(milestone.amount)}`,
       pick: (sim: Simulation) => duration(sim.milestones[index + 1]!.day),
@@ -252,14 +255,14 @@ function Results({
         subtitle="The full plan with no losing days. Treat it as a ceiling, not a forecast."
       >
         <dl className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
-          <Stat size="lg" label="Projected final balance" value={usdRound(plan.final.balance)} />
-          <Stat size="lg" label="Projected withdrawals" value={usdRound(plan.final.withdrawals)} />
-          <Stat size="lg" label="Projected gross profit" value={usdRound(plan.final.profit)} />
+          <Stat size="lg" label="Projected final balance" value={usdRound(plan.final.balance)} hint={`${grown(plan.final.balance)} on starting capital`} />
+          <Stat size="lg" label="Projected withdrawals" value={usdRound(plan.final.withdrawals)} hint={`${shareOf(plan.final.withdrawals, startingCapital)} of starting capital`} />
+          <Stat size="lg" label="Projected gross profit" value={usdRound(plan.final.profit)} hint={`${changeOf(plan.final.profit, startingCapital)} on starting capital`} />
           <Stat
             size="lg"
             label="Projected total wealth"
             value={usdRound(plan.wealth)}
-            hint="Final balance + withdrawals"
+            hint={`${grown(plan.wealth)}, final balance + withdrawals`}
           />
         </dl>
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t pt-5 lg:grid-cols-4">
@@ -276,7 +279,7 @@ function Results({
               }
               hint={
                 milestone.day
-                  ? `About ${plural(Math.ceil(milestone.day / inputs.daysPerWeek), 'week')}`
+                  ? `${grown(milestone.amount)}, about ${plural(Math.ceil(milestone.day / inputs.daysPerWeek), 'week')}`
                   : undefined
               }
             />
@@ -351,8 +354,8 @@ function Results({
         rowKey={(row) => row.x}
         columns={[
           { header: 'Trading day', cell: (row) => row.x },
-          { header: 'Every target met', cell: (row) => usdRound(row.plan) },
-          { header: 'Alternative scenario', cell: (row) => usdRound(row.scenario) },
+          { header: 'Every target met', cell: (row) => <Amount below pct={row.planPct}>{usdRound(row.plan)}</Amount> },
+          { header: 'Alternative scenario', cell: (row) => <Amount below pct={row.scenarioPct}>{usdRound(row.scenario)}</Amount> },
         ]}
       >
         <TrendChart

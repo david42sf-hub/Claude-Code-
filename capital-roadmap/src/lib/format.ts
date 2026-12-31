@@ -1,3 +1,5 @@
+import { percentOf } from '../domain/money'
+
 /** $1,200 · $1,200.50 · -$300. Cents appear only when there are any. */
 export function usd(value: number): string {
   const digits = Number.isInteger(value) ? 0 : 2
@@ -29,9 +31,22 @@ export function axisUsd(value: number): string {
 }
 
 export function percent(value: number, digits = 1): string {
-  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(value)}%`
+  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, signDisplay: 'negative' }).format(value)}%`
 }
 
 export function plural(count: number, noun: string): string {
   return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`
 }
+
+export function signedPercent(value: number, digits = 1): string {
+  const text = percent(value, digits)
+  return value > 0 && text !== '0%' ? `+${text}` : text
+}
+
+/** One amount as a share of another; a dash when there is nothing to compare it with. */
+export const shareOf = (part: number, whole: number, digits = 1): string =>
+  whole > 0 ? percent(percentOf(part, whole), digits) : '—'
+
+/** Same, with a plus sign on gains. */
+export const changeOf = (part: number, whole: number, digits = 1): string =>
+  whole > 0 ? signedPercent(percentOf(part, whole), digits) : '—'
