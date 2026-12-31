@@ -1,8 +1,8 @@
 import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
-import { compoundDays, compoundPlan, compoundTotals, groupCompound, type CompoundRow } from './compound'
+import { compoundDays, compoundGoals, compoundPlan, compoundTop, compoundTotals, groupCompound, type CompoundRow } from './compound'
 import { longDate, mediumDate, monthName } from './dates'
-import { planByDay } from './dayPlan'
+import { planByDay, planReaches } from './dayPlan'
 import { capitalProgress, currentSession, type Ledger } from './ledger'
 import { MICRO, targetsFor } from './levels'
 import { cents, percentOf } from './money'
@@ -294,6 +294,7 @@ export function buildReport(
       : [],
   }
 
+  const dayPlan = planByDay(ledger, today)
   const ahead: ReportSection = {
     title: 'Target and max loss, day by day',
     intro:
@@ -301,7 +302,7 @@ export function buildReport(
     tables: [
       {
         head: ['Day', 'Level', 'Trades', 'Size', 'Target', 'Target %', 'Max loss', 'Max loss %', 'Compound', 'Balance if met', 'Growth'],
-        rows: planByDay(ledger, today)
+        rows: dayPlan
           .filter((item) => item.isAhead)
           .map(({ date, level, targets, opening, closing, compound }) => [
             longDate(date),
@@ -408,12 +409,22 @@ export function buildReport(
         ],
       },
       ...(book.accounts.length || book.money.length || book.steps.length ? [propSection(book, printedOn)] : []),
-      compoundSection(settings, progress.milestones.map((item) => item.amount)),
+      compoundSection(settings, progress.milestones.map((item) => item.amount), (amount) => {
+        const date = planReaches(ledger, dayPlan, amount)
+        return date === null ? '—' : date === 'Reached' ? date : mediumDate(date)
+      }),
     ],
   }
 }
 
-function compoundSection(settings: Settings, milestones: number[]): ReportSection {
+const GOAL_STEP = 10_000
+
+function compoundSection(
+  settings: Settings,
+  milestones: number[],
+  /** The day the account's own plan reaches an amount, as text. */
+  inPlan: (amount: number) => string,
+): ReportSection {
   const plan = compoundPlan(settings.compound)
   const days = compoundDays(plan)
   const totals = compoundTotals(days)
@@ -446,6 +457,20 @@ function compoundSection(settings: Settings, milestones: number[]): ReportSectio
               : []
           }),
         ],
+      },
+      {
+        title: `Every ${usd(GOAL_STEP)}`,
+        head: ['Balance', 'Growth', 'Trading days', 'Compound reaches it', 'Target that day', 'Your plan, targets met'],
+        rows: compoundGoals(days, plan.startBalance, GOAL_STEP, compoundTop(plan.startBalance, GOAL_STEP, settings.finalGoal)).map(
+          ({ amount, row }) => [
+            usd(amount),
+            grown(amount),
+            row ? String(row.day) : '—',
+            row ? mediumDate(row.date) : 'Not in 2027',
+            row ? money(row.earnings) : '—',
+            inPlan(amount),
+          ],
+        ),
       },
       {
         title: 'By month',

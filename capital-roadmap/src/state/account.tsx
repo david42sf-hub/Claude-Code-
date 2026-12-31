@@ -14,6 +14,7 @@ import { planToday } from '../domain/dayPlan'
 import { emptyWorkspace } from '../domain/defaults'
 import { createDemoWorkspace } from '../domain/demo'
 import { buildLedger, currentSession, type Ledger, type Session } from '../domain/ledger'
+import { applySettings } from '../domain/levels'
 import { cents } from '../domain/money'
 import type { DailyRecord, ISODate, PropFirms, Settings, Workspace } from '../domain/types'
 
@@ -188,7 +189,7 @@ export function AccountProvider({
         commit({ ...workspace, records: sorted([...byDate.values()]) })
       },
       updateSettings(settings) {
-        commit({ ...workspace, settings })
+        commit(applySettings(workspace, settings))
       },
       setCurrentBalance(balance) {
         const amount = cents(balance - ledger.balance)

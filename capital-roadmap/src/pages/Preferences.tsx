@@ -1,4 +1,4 @@
-import { Download, FileUp, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { Download, FileUp, Plus, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { UnitField } from '../components/UnitField'
 import { NumberField } from '../components/NumberField'
@@ -17,7 +17,7 @@ import { parseBackup, serializeBackup } from '../data/backup'
 import { exportCsv, parseCsv, type SlashDateOrder } from '../data/csv'
 import { longDate } from '../domain/dates'
 import { DEFAULT_SETTINGS } from '../domain/defaults'
-import { MICRO, targetsFor } from '../domain/levels'
+import { MAX_LEVELS, MICRO, insertLevel, targetsFor } from '../domain/levels'
 import { cents } from '../domain/money'
 import type { LevelConfig, Settings, Workspace } from '../domain/types'
 import { MAX_AMOUNT, validateSettings } from '../domain/validation'
@@ -113,8 +113,20 @@ function TradingSystem() {
             const targets = targetsFor(level, draft)
             const known = Number.isFinite(targets.maxLoss)
             return (
-              <fieldset key={level.id} className="min-w-0 rounded-md border bg-well p-4">
-                <legend className="float-left mb-3 w-full text-sm font-semibold">Level {level.id}</legend>
+              <fieldset key={level.id} className="relative min-w-0 rounded-md border bg-well p-4">
+                <legend className="float-left mb-3 w-full text-sm font-semibold">
+                  Level {index + 1}
+                  {level.id < 0 && <span className="ml-2 font-normal text-up">New</span>}
+                </legend>
+                {draft.levels.length > 1 && (
+                  <IconButton
+                    className="absolute top-2 right-2"
+                    label={`Remove Level ${index + 1}`}
+                    onClick={() => set({ levels: draft.levels.filter((_, i) => i !== index) })}
+                  >
+                    <Trash2 size={15} />
+                  </IconButton>
+                )}
                 <div className="clear-both grid gap-3">
                   <NumberField
                     label="Account threshold"
@@ -162,6 +174,7 @@ function TradingSystem() {
             )
           })}
         </div>
+        <AddLevel levels={draft.levels} finalGoal={draft.finalGoal} onAdd={(levels) => set({ levels })} />
 
         <p className="mt-4 text-sm text-faint">
           Percentages are of each level's threshold. Saving recalculates targets, levels and limits for all recorded days. Recorded results and
@@ -185,6 +198,56 @@ function TradingSystem() {
         </div>
       </form>
     </Card>
+  )
+}
+
+/** Goes in its place by balance, so a new level can sit below, between or above the others. */
+function AddLevel({ levels, finalGoal, onAdd }: {
+  levels: LevelConfig[]
+  finalGoal: number
+  onAdd: (levels: LevelConfig[]) => void
+}) {
+  const [threshold, setThreshold] = useState(Number.NaN)
+  const [touched, setTouched] = useState(false)
+  if (levels.length >= MAX_LEVELS)
+    return <p className="mt-4 text-sm text-faint">You have {MAX_LEVELS} levels, the maximum.</p>
+  const error = !(threshold > 0)
+    ? 'Enter the balance that starts the level.'
+    : levels.some((level) => level.threshold === threshold)
+      ? 'Another level already starts there.'
+      : threshold >= finalGoal
+        ? `Must be below your final goal of ${usd(finalGoal)}. Raise the goal first.`
+        : null
+  const add = () => {
+    setTouched(true)
+    if (error) return
+    onAdd(insertLevel(levels, threshold))
+    setThreshold(Number.NaN)
+    setTouched(false)
+  }
+  return (
+    <div
+      className="mt-4 flex flex-wrap items-start gap-3"
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') return
+        event.preventDefault()
+        add()
+      }}
+    >
+      <div className="w-full sm:w-72">
+        <NumberField
+          label="New level, from a balance of"
+          prefix="$"
+          value={threshold}
+          onChange={setThreshold}
+          error={touched ? error : null}
+          hint="It copies the level below it. Adjust it, then save."
+        />
+      </div>
+      <Button className="sm:mt-[27px]" onClick={add}>
+        <Plus size={15} aria-hidden /> Add level
+      </Button>
+    </div>
   )
 }
 

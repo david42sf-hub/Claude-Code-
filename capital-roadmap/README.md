@@ -1,6 +1,6 @@
 # Trading Capital Roadmap
 
-Dashboard for growing a trading account from $20,000 to $80,000 through four capital levels. It tracks the balance, daily, weekly and monthly targets, withdrawals, reinvestment and the daily loss limit. It is independent from the trading diary at the root of this repository.
+Dashboard for growing a trading account from $20,000 to $80,000 through capital levels: four by default, and up to 12 of your own. It tracks the balance, daily, weekly and monthly targets, withdrawals, reinvestment and the daily loss limit. It is independent from the trading diary at the root of this repository.
 
 Two dark themes, chosen in Settings and remembered per browser: Glass (default) and Solid. Both are sets of color variables in `src/index.css`.
 
@@ -25,7 +25,7 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Gross P&L** means before withdrawals. *Net profit* is winning days minus losing days. *Total reinvested* counts winning days only, so net growth = reinvested − losses (minus any withdrawal larger than that day's profit).
 - **Total wealth** = current balance + accumulated withdrawals.
 - **Losing days** have no withdrawal and no reinvestment.
-- **Levels** depend on the highest balance reached before the session. Crossing a threshold takes effect on the next trading day. Losses never lower the level; a manual choice in Settings applies from its date onward.
+- **Levels** depend on the highest balance reached before the session. Crossing a threshold takes effect on the next trading day. Losses never lower the level; a manual choice in Settings applies from its date onward. Levels can be added, edited and removed in Settings; they are numbered by threshold, and a manual choice follows its level or returns to automatic if that level is removed.
 - **Targets**: gross profit = trades × contracts × profit per trade. Each level trades minis or micros; a micro is a tenth of a mini. Withdrawal and reinvestment split it by percentage. Maximum daily loss = reinvestment target × multiplier.
 - **Day by day plan** (Daily Performance, and the PDF) lists the target and loss limit of each trading day. Days ahead assume every target is met. It skips weekends, January 1, December 25 and the 2027 holidays of the Compound table.
 - **Percentages** compare an amount with the balance the day, week or month opened with. Totals and growth compare with the starting capital, and level parameters with the level's threshold.
@@ -37,7 +37,7 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Projections** are theoretical. Losing days are spread evenly instead of drawn at random, so the same inputs always give the same result.
 - **Goal dates** continue your recorded win rate, average win and loss (as % of target and limit) and actual withdrawal share. Dates follow the calendar of the day by day plan, or your real frequency if it is lower after four weeks. Under 20 recorded days they are marked as an early estimate.
 - **Start date** (optional, Settings) is where the plan begins. Earlier results stay saved but are not counted, and until the first trading day arrives the app shows that day's target.
-- **Compound** is a theoretical table for 2027, separate from the account and its levels. Capital, daily gain, reinvested share and start date can be edited; the original is $20,000 growing 2% a day with 95% reinvested. Its daily target is shown beside the account's own, for reference only. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
+- **Compound** is a theoretical table for 2027, separate from the account and its levels. Capital, daily gain, reinvested share and start date can be edited; the original is $20,000 growing 2% a day with 95% reinvested. Its daily target is shown beside the account's own, for reference only, and the overview shows how long it takes to each $1,000, $5,000 or $10,000 next to the date of the account's plan. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
 - **Prop Firms** is separate from the account: nothing in it moves the balance, levels or targets. Invested is every cost you paid, collected is every payout received, and net is the difference. An account's own result is money inside the firm and is not counted. Roadmap steps are written by the trader and stay reached once met; a funded account stops counting the day it ends. Estimated dates continue the average since the first cost or payout, from 2 payouts and 14 days on. Formulas are in `src/domain/propFirms.ts`.
 
 ## Data

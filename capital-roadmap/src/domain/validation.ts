@@ -1,6 +1,7 @@
 import { COMPOUND_2027 } from './compound'
 import { isISODate } from './dates'
 import { DEFAULT_COMPOUND } from './defaults'
+import { MAX_LEVELS } from './levels'
 import { cents } from './money'
 import { emptyPropFirms } from './propFirms'
 import type {
@@ -77,12 +78,13 @@ export function validateSettings(settings: Settings): SettingsErrors {
   if (!isAmount(settings.withdrawalPct) || settings.withdrawalPct < 0 || settings.withdrawalPct > 100)
     errors.withdrawalPct = 'Enter a percentage from 0 to 100.'
 
+  if (settings.levels.length > MAX_LEVELS) errors.levels = `Use up to ${MAX_LEVELS} levels.`
   settings.levels.forEach((level, index) => {
     const previous = settings.levels[index - 1]
     if (!isAmount(level.threshold) || level.threshold <= 0)
       errors[`levels.${index}.threshold`] = 'Enter an amount above zero.'
     else if (previous && level.threshold <= previous.threshold)
-      errors[`levels.${index}.threshold`] = `Must be above Level ${previous.id}.`
+      errors[`levels.${index}.threshold`] = `Must be above Level ${index}.`
     for (const field of ['tradesPerDay', 'minis'] as const)
       if (!Number.isInteger(level[field]) || level[field] < 1 || level[field] > 1000)
         errors[`levels.${index}.${field}`] = 'Enter a whole number, 1 or more.'

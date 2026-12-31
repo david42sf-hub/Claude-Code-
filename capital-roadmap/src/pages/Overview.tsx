@@ -4,6 +4,7 @@ import { COLORS, TrendChart } from '../components/charts/charts'
 import { CapitalRail } from '../components/CapitalRail'
 import { useRecordDialog } from '../components/RecordDialog'
 import { RiskPanel } from '../components/RiskPanel'
+import { CompoundJourney } from '../components/CompoundJourney'
 import { CompoundRow } from '../components/CompoundRow'
 import { StartCard } from '../components/StartCard'
 import { TargetLine } from '../components/TargetCard'
@@ -321,6 +322,7 @@ export function Overview() {
       )}
 
       <GoalDateCard />
+      <CompoundJourney />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 rounded-card border pane p-5 sm:p-6 lg:grid-cols-4">
         <Stat

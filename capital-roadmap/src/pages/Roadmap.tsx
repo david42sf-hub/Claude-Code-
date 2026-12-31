@@ -1,11 +1,12 @@
 import { Check, Flag } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { Amount, Badge, Card, PageHeader, Row, Stat } from '../components/ui'
 import { mediumDate } from '../domain/dates'
 import { capitalProgress, type Milestone } from '../domain/ledger'
 import { targetsFor } from '../domain/levels'
 import { percentOf, clamp } from '../domain/money'
 import { forecastGoals } from '../domain/projection'
-import { changeOf, percent, shareOf, sizeOf, usd } from '../lib/format'
+import { changeOf, percent, plural, shareOf, sizeOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 type Status = 'completed' | 'active' | 'upcoming'
@@ -25,6 +26,8 @@ export function Roadmap() {
   const forecast = new Map(
     forecastGoals(ledger, session, today).goals.map((goal) => [goal.amount, goal.atPace]),
   )
+  // Side by side while they fit; longer roadmaps stay in one column.
+  const isRow = milestones.length <= 5
   const goalReached = milestones.at(-1)!.reached
 
   const statusOf = ({ level, reached }: Milestone): Status => {
@@ -44,7 +47,7 @@ export function Roadmap() {
     <>
       <PageHeader
         title="Capital Roadmap"
-        description={`Four trading levels between ${usd(settings.levels[0]!.threshold)} and ${usd(settings.finalGoal)}. Each capital threshold unlocks the next level.`}
+        description={`${plural(settings.levels.length, 'trading level')} between ${usd(settings.levels[0]!.threshold)} and ${usd(settings.finalGoal)}. Each capital threshold unlocks the next level.`}
       />
 
       <Card>
@@ -76,7 +79,10 @@ export function Roadmap() {
         </dl>
       </Card>
 
-      <ol className="mt-2 xl:grid xl:grid-cols-5">
+      <ol
+        className={`mt-2 ${isRow ? 'xl:grid xl:grid-cols-(--steps)' : ''}`}
+        style={{ '--steps': `repeat(${milestones.length}, minmax(0, 1fr))` } as CSSProperties}
+      >
         {milestones.map((milestone, index) => {
           const status = statusOf(milestone)
           const { level, amount, reachedOn, reached } = milestone
@@ -86,15 +92,15 @@ export function Roadmap() {
             <li
               key={amount}
               aria-current={status === 'active' ? 'step' : undefined}
-              className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 xl:block"
+              className={`grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 ${isRow ? 'xl:block' : ''}`}
             >
-              <div className="relative flex justify-center xl:mb-4 xl:justify-start">
+              <div className={`relative flex justify-center ${isRow ? 'xl:mb-4 xl:justify-start' : ''}`}>
                 {!isLast && (
                   <>
-                    <span className="absolute top-10 bottom-0 w-1 bg-line xl:hidden">
+                    <span className={`absolute top-10 bottom-0 w-1 bg-line ${isRow ? 'xl:hidden' : ''}`}>
                       <span className="block w-full bg-up-mark" style={{ height: `${filled(index)}%` }} />
                     </span>
-                    <span className="absolute top-[18px] right-0 left-10 hidden h-1 bg-line xl:block">
+                    <span className={`absolute top-[18px] right-0 left-10 hidden h-1 bg-line ${isRow ? 'xl:block' : ''}`}>
                       <span className="block h-full bg-up-mark" style={{ width: `${filled(index)}%` }} />
                     </span>
                   </>
@@ -112,7 +118,7 @@ export function Roadmap() {
                 </span>
               </div>
 
-              <div className={`pb-8 xl:pb-0 ${isLast ? '' : 'xl:pr-4'}`}>
+              <div className={`${isRow ? `pb-8 xl:pb-0 ${isLast ? '' : 'xl:pr-4'}` : isLast ? '' : 'pb-5'}`}>
                 <div
                   className={`rounded-card border p-4 ${status === 'active' ? 'border-up-mark/70 pane' : status === 'completed' ? 'pane' : 'border-line pane-quiet'}`}
                 >
@@ -123,7 +129,7 @@ export function Roadmap() {
                     {status === 'active' ? (
                       <Badge tone="up">Active</Badge>
                     ) : (
-                      <span className={`text-[13px] text-faint ${level ? '' : 'xl:hidden'}`}>
+                      <span className={`text-[13px] text-faint ${level || !isRow ? '' : 'xl:hidden'}`}>
                         {status === 'completed'
                           ? 'Completed'
                           : level && level.id === nextLevel?.id
@@ -148,7 +154,7 @@ export function Roadmap() {
                     </p>
                   )}
                   {level && targets ? (
-                    <dl className="mt-3 border-t pt-1 [&>div]:py-2">
+                    <dl className={`mt-3 border-t pt-1 [&>div]:py-2 ${isRow ? '' : 'gap-x-10 sm:grid sm:grid-cols-2 lg:grid-cols-3'}`}>
                       <Row label="Trades a day" value={level.tradesPerDay} />
                       <Row label="Size" value={sizeOf(level)} />
                       <Row label="Gross profit" value={<Amount below pct={shareOf(targets.grossProfit, amount)}>{usd(targets.grossProfit)}</Amount>} />

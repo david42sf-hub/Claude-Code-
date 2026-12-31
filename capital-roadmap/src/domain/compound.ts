@@ -89,3 +89,23 @@ export function compoundTotals(rows: CompoundRow[]) {
     cashOut: sum(rows.map((row) => row.cashOut)),
   }
 }
+
+export interface CompoundGoal {
+  amount: number
+  /** The day the table closes at or above the amount; null when it does not get there. */
+  row: CompoundRow | null
+}
+
+/** Where the list of goals ends: the final goal, or ten steps on if the compound starts above it. */
+export const compoundTop = (startBalance: number, step: number, finalGoal: number): number =>
+  finalGoal > startBalance ? finalGoal : (Math.floor(startBalance / step) + 10) * step
+
+/** Every `step` dollars from the starting capital up to `top`, which always closes the list. */
+export function compoundGoals(rows: CompoundRow[], startBalance: number, step: number, top: number): CompoundGoal[] {
+  const amounts: number[] = []
+  for (let amount = (Math.floor(startBalance / step) + 1) * step; amount < top; amount += step) amounts.push(amount)
+  return [...amounts, top].map((amount) => ({
+    amount,
+    row: rows.find((row) => row.balance >= amount) ?? null,
+  }))
+}

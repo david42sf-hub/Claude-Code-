@@ -55,8 +55,9 @@ describe('printable report', () => {
       'Level choices made by hand',
     ])
     const compound = section(result, 'Compound').tables
-    expect(compound.map((table) => table.rows.length)).toEqual([8, 12, 52, 249])
-    expect(compound[3]!.rows[0]).toEqual(
+    expect(compound.map((table) => table.rows.length)).toEqual([8, 6, 12, 52, 249])
+    expect(compound[1]!.rows[0]!.slice(0, 4)).toEqual(['$30,000', '+50%', '22', 'Feb 3, 2027'])
+    expect(compound[4]!.rows[0]).toEqual(
       ['Jan 4, 2027', '1', '$400', '2%', '$380', '$20', '$380', '$20,380', '+1.9%'],
     )
   })

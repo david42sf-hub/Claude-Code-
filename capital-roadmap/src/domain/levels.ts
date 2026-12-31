@@ -1,5 +1,5 @@
 import { cents } from './money'
-import type { DayTargets, ISODate, LevelConfig, LevelOverride, Settings } from './types'
+import type { DayTargets, ISODate, LevelConfig, LevelOverride, Settings, Workspace } from './types'
 
 type TargetInputs = Pick<Settings, 'profitPerTradePerMini' | 'withdrawalPct' | 'lossMultiplier'>
 
@@ -20,6 +20,34 @@ export function targetsFor(level: LevelConfig, settings: TargetInputs): DayTarge
     withdrawal,
     reinvestment,
     maxLoss: cents(reinvestment * settings.lossMultiplier),
+  }
+}
+
+export const MAX_LEVELS = 12
+
+/**
+ * Inserts a level in its place by threshold, copying trades and size from the level below it.
+ * Its temporary id is negative, so it can't be mistaken for an existing level until it is saved.
+ */
+export function insertLevel(levels: LevelConfig[], threshold: number): LevelConfig[] {
+  const model = levelForCapital(levels, threshold)
+  const id = Math.min(0, ...levels.map((level) => level.id)) - 1
+  return [...levels, { ...model, id, threshold }].sort((a, b) => a.threshold - b.threshold)
+}
+
+/**
+ * Applies edited settings. Levels are numbered by position again, so manual level choices follow
+ * their level to its new number, or go back to automatic if it was removed.
+ */
+export function applySettings(workspace: Workspace, settings: Settings): Workspace {
+  const renumbered = new Map(settings.levels.map((level, index) => [level.id, index + 1]))
+  return {
+    ...workspace,
+    settings: { ...settings, levels: settings.levels.map((level, index) => ({ ...level, id: index + 1 })) },
+    levelOverrides: workspace.levelOverrides.map((item) => ({
+      ...item,
+      levelId: item.levelId === null ? null : (renumbered.get(item.levelId) ?? null),
+    })),
   }
 }
 

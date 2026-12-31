@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPOUND_2027, compoundDays, compoundPlan, compoundTotals, groupCompound } from '../src/domain/compound'
+import { COMPOUND_2027, compoundDays, compoundGoals, compoundPlan, compoundTotals, groupCompound } from '../src/domain/compound'
 import { planByDay, type PlanDay } from '../src/domain/dayPlan'
 import { buildLedger } from '../src/domain/ledger'
 import { cents, parseMoney } from '../src/domain/money'
@@ -94,5 +94,22 @@ describe('editable compound', () => {
     for (const bad of [{ dailyPct: 0 }, { dailyPct: 11 }, { reinvestPct: 101 }, { startBalance: -1 }, { startDate: '2028-01-03' }, { startDate: '' }])
       expect(parseWorkspace(edited(bad)).ok).toBe(false)
     expect(parseWorkspace({ settings: { ...base.settings, compound: 'x' } }).ok).toBe(false)
+  })
+})
+
+describe('compound goals', () => {
+  it('dates every step up to the final goal', () => {
+    const goals = compoundGoals(days, 20_000, 10_000, 85_000)
+    expect(goals.map((goal) => goal.amount)).toEqual([30_000, 40_000, 50_000, 60_000, 70_000, 80_000, 85_000])
+    expect(goals[0]!.row).toMatchObject({ date: '2027-02-03', day: 22 })
+    for (const { amount, row } of goals) {
+      expect(row!.balance).toBeGreaterThanOrEqual(amount)
+      expect(row!.balance - row!.reinvested).toBeLessThan(amount)
+    }
+  })
+  it('starts above the capital and leaves out what is not reached', () => {
+    expect(compoundGoals(days, 18_500, 1_000, 21_000).map((goal) => goal.amount)).toEqual([19_000, 20_000, 21_000])
+    expect(compoundGoals(days, 20_000, 1_000, 21_500).map((goal) => goal.amount)).toEqual([21_000, 21_500])
+    expect(compoundGoals(days, 20_000, 10_000, 50_000_000).at(-1)!.row).toBeNull()
   })
 })

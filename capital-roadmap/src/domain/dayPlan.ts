@@ -105,3 +105,9 @@ export function planByDay(ledger: Ledger, today: ISODate): PlanDay[] {
   }
   return plan
 }
+
+/** When the account's own plan closes at an amount if every target is met; null if not in the plan. */
+export function planReaches(ledger: Ledger, plan: PlanDay[], amount: number): ISODate | 'Reached' | null {
+  if (ledger.peak >= amount) return 'Reached'
+  return plan.find((item) => item.closing !== null && item.closing >= amount)?.date ?? null
+}
