@@ -249,7 +249,7 @@ export function buildReport(
         }),
       },
       {
-        title: `Your plan and the compound (from ${usd(settings.compound.startBalance)}), if every target is met since the start`,
+        title: `Your plan and the compound (from ${usd(settings.compound.startBalance)}), if every target is met. Your plan counts from ${mediumDate(comparison.planFrom.date)}, with ${usd(comparison.planFrom.balance)}`,
         head: ['Level', 'Balance', 'Your plan', 'Trading days', 'Compound', 'Trading days', 'First', 'Your results'],
         rows: comparison.levels.map((item) => {
           const cells = (arrival: Arrival) =>
@@ -434,7 +434,7 @@ export function buildReport(
       },
       ...(book.accounts.length || book.money.length || book.steps.length ? [propSection(book, printedOn)] : []),
       compoundSection(settings, progress.milestones.map((item) => item.amount), (amount) => {
-        if (amount <= ledger.startingBalance) return 'From the start'
+        if (amount <= comparison.planFrom.balance) return 'From the start'
         const day = comparison.plan.find((item) => item.closing! >= amount)
         return day ? mediumDate(day.date) : '—'
       }),

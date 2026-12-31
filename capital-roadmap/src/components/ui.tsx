@@ -289,9 +289,11 @@ export function Field({
 export function Dialog({
   title,
   onClose,
+  wide = false,
   children,
 }: {
   title: string
+  wide?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -310,7 +312,7 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className="m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl border border-line-strong pane pane-over p-5 text-ink sm:p-6"
+      className={`m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] ${wide ? 'max-w-5xl' : 'max-w-lg'} overflow-y-auto rounded-xl border border-line-strong pane pane-over p-5 text-ink sm:p-6`}
     >
       <header className="mb-5 flex items-center justify-between gap-4">
         <h2 id={titleId} className="text-lg font-semibold">

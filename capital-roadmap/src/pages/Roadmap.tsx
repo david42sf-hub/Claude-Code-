@@ -1,5 +1,6 @@
 import { Check, Flag } from 'lucide-react'
 import type { CSSProperties } from 'react'
+import { EditPlanButton } from '../components/PlanForm'
 import { Amount, Badge, Card, PageHeader, Row, Stat } from '../components/ui'
 import { mediumDate } from '../domain/dates'
 import { capitalProgress, type Milestone } from '../domain/ledger'
@@ -67,7 +68,9 @@ export function Roadmap() {
       <PageHeader
         title="Capital Roadmap"
         description={`${plural(settings.levels.length, 'trading level')} between ${usd(settings.levels[0]!.threshold)} and ${usd(settings.finalGoal)}. Each capital threshold unlocks the next level.`}
-      />
+      >
+        <EditPlanButton />
+      </PageHeader>
 
       <Card>
         <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">

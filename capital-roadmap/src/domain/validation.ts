@@ -69,6 +69,9 @@ export function validateSettings(settings: Settings): SettingsErrors {
   }
   if (settings.startDate !== null && !isISODate(settings.startDate))
     errors.startDate = 'Enter a valid date.'
+  const { planStart } = settings
+  if (planStart !== null && !(isObject(planStart) && isISODate(planStart.date) && isAmount(planStart.balance) && planStart.balance > 0))
+    errors.planStart = 'Enter a valid date and balance.'
   positive('startingBalance')
   positive('profitPerTradePerMini')
   positive('lossMultiplier')
@@ -120,6 +123,9 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
     // Data saved before this field existed has no start date.
     startDate: (input.startDate ?? null) as ISODate | null,
     startingBalance: input.startingBalance as number,
+    planStart: isObject(input.planStart)
+      ? { date: input.planStart.date as ISODate, balance: input.planStart.balance as number }
+      : ((input.planStart ?? null) as null),
     profitPerTradePerMini: input.profitPerTradePerMini as number,
     withdrawalPct: input.withdrawalPct as number,
     lossMultiplier: input.lossMultiplier as number,

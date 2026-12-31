@@ -1,6 +1,6 @@
 import { COMPOUND_2027, compoundDays, compoundPlan } from './compound'
 import { addDays, endOfMonth, weekday } from './dates'
-import { levelForSession, type Ledger, type LedgerDay } from './ledger'
+import { levelForSession, stateAt, type Ledger, type LedgerDay } from './ledger'
 import { levelForCapital, overrideOn, targetsFor } from './levels'
 import { cents } from './money'
 import type { DayTargets, ISODate, LevelConfig, Settings } from './types'
@@ -110,12 +110,18 @@ export function planByDay(ledger: Ledger, today: ISODate, until?: ISODate): Plan
 
 /**
  * The plan as it was on its first day: every target met since the starting balance, whatever the
- * results have been. It stays put, so results can be measured against it.
+ * results have been. It stays put, so results can be measured against it, until the trader
+ * restarts it from a later day and balance.
  */
 export function originalPlan(ledger: Ledger, today: ISODate, until: ISODate): PlanDay[] {
   const { settings, startingBalance } = ledger
-  const planned = settings.startDate && nextTradingDay(settings.startDate, settings.tradingDaysPerWeek)
+  const { startDate, planStart, tradingDaysPerWeek } = settings
+  const planned = startDate && nextTradingDay(startDate, tradingDaysPerWeek)
   const first = [planned, ledger.days[0]?.date].filter((date) => !!date).sort()[0] ?? today
-  const untouched = { ...ledger, days: [], byDate: new Map(), timeline: [], balance: startingBalance, peak: startingBalance }
-  return planByDay(untouched, first, until)
+  const restarted = planStart && planStart.date > first ? planStart : null
+  const balance = restarted?.balance ?? startingBalance
+  // Levels never step down, so a restarted plan keeps the level its account had earned.
+  const peak = restarted ? Math.max(balance, stateAt(ledger, restarted.date, { before: true }).peak) : balance
+  const untouched = { ...ledger, days: [], byDate: new Map(), timeline: [], balance, peak }
+  return planByDay(untouched, restarted?.date ?? first, until)
 }

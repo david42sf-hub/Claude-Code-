@@ -12,6 +12,7 @@ import { longDate, mediumDate, shortDate } from '../domain/dates'
 import { cents } from '../domain/money'
 import { changeOf, leadText, percent, plural, resultText, shareOf, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
+import { EditPlanButton } from './PlanForm'
 import { Legend, type Series } from './charts/ChartCard'
 import { COLORS, PathsChart, type ChartRow } from './charts/charts'
 import { Amount, Card, DataTable, ProjectionBadge, Row } from './ui'
@@ -93,7 +94,7 @@ export function PathComparison() {
   const { ledger, today } = useAccount()
   const { finalGoal, compound, withdrawalPct } = ledger.settings
   const comparison = useMemo(() => comparePaths(ledger, today), [ledger, today])
-  const { levels, points, end, latest } = comparison
+  const { levels, points, end, latest, planFrom } = comparison
   const goal = levels.at(-1)!
   const describe = (arrival: Arrival) =>
     arrival.kind === 'start' ? 'from the start' : arrival.kind === 'never' ? 'not in 2027' : mediumDate(arrival.date)
@@ -108,27 +109,30 @@ export function PathComparison() {
         subtitle={`To ${usd(finalGoal)}: your plan ${describe(goal.plan)}, compound ${describe(goal.compound)}`}
         action={<ProjectionBadge />}
       >
-        <p className="mb-4 text-muted">
-          {latest ? (
-            <>
-              On {mediumDate(latest.date)} you have{' '}
-              <span className="font-medium text-ink">{usd(latest.balance)}</span>
-              {gap === 0 ? (
-                ', exactly on your plan.'
-              ) : (
-                <>
-                  ,{' '}
-                  <span className={gap > 0 ? 'text-up' : 'text-down'}>
-                    {usd(Math.abs(gap))} ({percent((Math.abs(gap) / latest.plan) * 100)}) {gap > 0 ? 'above' : 'below'}
-                  </span>{' '}
-                  the {usd(latest.plan)} of your plan.
-                </>
-              )}
-            </>
-          ) : (
-            'Your own results will be the third line, from the first day you record.'
-          )}
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <p className="text-muted">
+            {latest ? (
+              <>
+                On {mediumDate(latest.date)} you have{' '}
+                <span className="font-medium text-ink">{usd(latest.balance)}</span>
+                {gap === 0 ? (
+                  ', exactly on your plan.'
+                ) : (
+                  <>
+                    ,{' '}
+                    <span className={gap > 0 ? 'text-up' : 'text-down'}>
+                      {usd(Math.abs(gap))} ({percent((Math.abs(gap) / latest.plan) * 100)}) {gap > 0 ? 'above' : 'below'}
+                    </span>{' '}
+                    the {usd(latest.plan)} of your plan.
+                  </>
+                )}
+              </>
+            ) : (
+              'Your own results will be the third line, from the first day you record.'
+            )}
+          </p>
+          <EditPlanButton />
+        </div>
         <Legend series={series} />
         <PathsChart
           label={`Line chart of your plan and the compound up to your goal${latest ? ', and your own results so far' : ''}, marking the day each one reaches each level. The table below has the same dates.`}
@@ -184,9 +188,10 @@ export function PathComparison() {
           />
         </div>
         <p className="mt-4 text-sm text-faint">
-          They start from different capital: your plan from {usd(ledger.startingBalance)}, the compound from{' '}
+          They start from different capital: your plan from {usd(planFrom.balance)} on{' '}
+          {mediumDate(planFrom.date)}, the compound from{' '}
           {usd(compound.startBalance)}. Both assume every target is met since their first day, with no losing
-          days: theoretical, not guaranteed. They stay put while your results move.
+          days: theoretical, not guaranteed. They stay put while your results move; change yours with Edit plan.
         </p>
       </Card>
 
@@ -201,7 +206,7 @@ export function PathComparison() {
         action={<ProjectionBadge />}
       >
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
-          {end.plan && <EndOfYear series={PLAN} end={end.plan} start={ledger.startingBalance} share={withdrawalPct} />}
+          {end.plan && <EndOfYear series={PLAN} end={end.plan} start={planFrom.balance} share={withdrawalPct} />}
           <EndOfYear series={COMPOUND} end={end.compound} start={compound.startBalance} share={100 - compound.reinvestPct} />
         </div>
         <h3 className="mb-3 font-semibold">Left in the account</h3>

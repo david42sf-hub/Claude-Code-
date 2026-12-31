@@ -140,7 +140,7 @@ export function CompoundJourney() {
           {
             header: 'Your plan',
             cell: ({ amount }) => {
-              if (amount <= ledger.startingBalance) return 'From the start'
+              if (amount <= plan[0]!.opening) return 'From the start'
               const day = plan.find((item) => item.closing! >= amount)
               return day ? mediumDate(day.date) : '—'
             },

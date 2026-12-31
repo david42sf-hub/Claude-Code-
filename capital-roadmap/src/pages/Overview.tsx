@@ -7,6 +7,7 @@ import { RiskPanel } from '../components/RiskPanel'
 import { CompoundJourney } from '../components/CompoundJourney'
 import { CompoundRow } from '../components/CompoundRow'
 import { PathComparison } from '../components/PathComparison'
+import { EditPlanButton } from '../components/PlanForm'
 import { StartCard } from '../components/StartCard'
 import { TargetLine } from '../components/TargetCard'
 import { Amount, Badge, Button, Card, DataTable, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
@@ -224,14 +225,17 @@ function NextSession() {
   const notStarted = calendarDay < today && ledger.days.length === 0
   return (
     <div className="mt-6 rounded-md border bg-well px-4 py-4 sm:px-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h2 className="font-semibold">
           {isToday ? 'Today' : notStarted ? 'First trading day' : session.day ? 'Next trading day' : 'No trading today. Next day'}
           <span className="font-normal text-muted">, {longDate(date)}</span>
         </h2>
-        <a href="#daily" className="text-sm text-muted underline underline-offset-4 hover:text-ink">
-          See every day
-        </a>
+        <div className="flex items-center gap-4">
+          <a href="#daily" className="text-sm text-muted underline underline-offset-4 hover:text-ink">
+            See every day
+          </a>
+          <EditPlanButton />
+        </div>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-5">
         <Stat size="lg" label="Target" value={usd(targets.grossProfit)} tone="up" hint={`${shareOf(targets.grossProfit, opening)} of the balance`} />

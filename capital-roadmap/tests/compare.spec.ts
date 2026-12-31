@@ -5,6 +5,7 @@ import { emptyWorkspace } from '../src/domain/defaults'
 import { buildLedger, currentSession } from '../src/domain/ledger'
 import { forecastGoals } from '../src/domain/projection'
 import type { DailyRecord, Settings } from '../src/domain/types'
+import { parseWorkspace } from '../src/domain/validation'
 import { leadText } from '../src/lib/format'
 import { record } from './helpers'
 
@@ -66,6 +67,37 @@ describe('the plan beside the compound', () => {
     expect(now.latest).toEqual({ date: '2027-01-06', balance: 5_950, plan: 7_300 })
     expect(now.levels[0]!.results.kind).toBe('estimate')
     expect(now.levels.map((item) => item.plan)).toEqual(result.levels.map((item) => item.plan))
+  })
+  it('restarts the plan from a chosen day and balance', () => {
+    const records = [record(FIRST, 1_200, 600), record('2027-01-05', -600)]
+    const planStart = { date: '2027-01-06', balance: 5_500 }
+    const settings = { startingBalance: 5_500, compound, planStart }
+    const now = comparePaths(ledgerOf(settings, records), '2027-01-06')
+    expect(now.planFrom).toEqual(planStart)
+    expect(now.plan[0]).toMatchObject({ date: '2027-01-06', opening: 5_500, closing: 6_100 })
+    // Nothing recorded since: exactly on the new plan. The results before it are still drawn.
+    expect(now.latest).toEqual({ date: '2027-01-05', balance: 5_500, plan: 5_500 })
+    expect(now.points.flatMap((point) => point.results ?? [])).toEqual([6_100, 5_500])
+    // It stays put when more results come.
+    const later = comparePaths(ledgerOf(settings, [...records, record('2027-01-06', 300, 150)]), '2027-01-06')
+    expect(later.plan).toEqual(now.plan)
+    expect(later.latest).toEqual({ date: '2027-01-06', balance: 5_650, plan: 6_100 })
+  })
+  it('keeps the level already earned when the plan restarts lower', () => {
+    const planStart = { date: '2027-01-06', balance: 28_000 }
+    const records = [record(FIRST, 25_000, 0), record('2027-01-05', -2_500)]
+    const { plan } = comparePaths(ledgerOf({ startingBalance: 5_500, compound, planStart }, records), '2027-01-06')
+    expect(plan[0]!.level.id).toBe(2)
+  })
+  it('saves the restart, and reads older data without it', () => {
+    const base = emptyWorkspace()
+    const planStart = { date: '2027-01-06', balance: 5_500 }
+    const workspace = { ...base, settings: { ...base.settings, planStart } }
+    expect(parseWorkspace(workspace)).toMatchObject({ ok: true, value: workspace })
+    const { planStart: _, ...older } = base.settings
+    expect(parseWorkspace({ ...base, settings: older })).toMatchObject({ ok: true, value: base })
+    for (const wrong of [{ date: 'x', balance: 1 }, { date: '2027-01-06', balance: 0 }, 'soon'])
+      expect(parseWorkspace({ ...base, settings: { ...base.settings, planStart: wrong } }).ok).toBe(false)
   })
   it('starts the plan on the start date, however late the first result', () => {
     const late = ledgerOf({ startingBalance: 5_500, compound, startDate: '2027-01-01' }, [record('2027-02-01', 500)])

@@ -12,6 +12,7 @@ export const DEFAULT_COMPOUND: CompoundSettings = {
 export const DEFAULT_SETTINGS: Settings = {
   startDate: null,
   startingBalance: 20_000,
+  planStart: null,
   profitPerTradePerMini: 400,
   withdrawalPct: 50,
   lossMultiplier: 2,

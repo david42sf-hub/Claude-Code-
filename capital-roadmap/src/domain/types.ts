@@ -24,11 +24,19 @@ export interface CompoundSettings {
   reinvestPct: number
 }
 
+/** Where the plan line restarts: that day, with that balance. */
+export interface PlanStart {
+  date: ISODate
+  balance: number
+}
+
 export interface Settings {
   /** Results and adjustments before this date are kept but not counted; null counts everything. */
   startDate: ISODate | null
   /** Balance on the start date, or before the first record when there is none. */
   startingBalance: number
+  /** The plan that results are measured against; null counts it from the first day. */
+  planStart: PlanStart | null
   profitPerTradePerMini: number
   /** 0–100. The rest of the profit is reinvested. */
   withdrawalPct: number

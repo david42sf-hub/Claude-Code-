@@ -51,6 +51,8 @@ export interface PathEnd {
 export interface Comparison {
   plan: PlanDay[]
   compound: CompoundRow[]
+  /** First day and opening balance of the plan. */
+  planFrom: { date: ISODate; balance: number }
   levels: LevelComparison[]
   points: PathPoint[]
   /** Both paths on the last trading day of 2027. */
@@ -70,6 +72,7 @@ export function comparePaths(ledger: Ledger, today: ISODate): Comparison {
   const { settings, days } = ledger
   const plan = originalPlan(ledger, today, COMPOUND_2027.endDate)
   const compound = compoundDays(compoundPlan(settings.compound))
+  const opening = plan[0]!.opening
   const forecast = new Map(
     forecastGoals(ledger, currentSession(ledger, today), today).goals.map((goal) => [goal.amount, goal.atPace]),
   )
@@ -78,7 +81,7 @@ export function comparePaths(ledger: Ledger, today: ISODate): Comparison {
     const planned = plan.findIndex((item) => item.closing! >= amount)
     const row = compound.find((item) => item.balance >= amount)
     const mine: Arrival =
-      amount <= ledger.startingBalance
+      amount <= opening
         ? { kind: 'start' }
         : planned >= 0
           ? { kind: 'day', date: plan[planned]!.date, days: planned + 1 }
@@ -135,6 +138,7 @@ export function comparePaths(ledger: Ledger, today: ISODate): Comparison {
   return {
     plan,
     compound,
+    planFrom: { date: plan[0]!.date, balance: opening },
     levels,
     points: sorted,
     end: {
@@ -143,7 +147,7 @@ export function comparePaths(ledger: Ledger, today: ISODate): Comparison {
       compound: { balance: last.balance, takenOut: compoundOut },
     },
     latest: result
-      ? { date: result.date, balance: result.results!, plan: planThen?.plan ?? ledger.startingBalance }
+      ? { date: result.date, balance: result.results!, plan: planThen?.plan ?? opening }
       : null,
   }
 }
