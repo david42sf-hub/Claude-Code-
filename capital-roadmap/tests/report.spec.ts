@@ -35,7 +35,13 @@ describe('printable report', () => {
   it('lists every recorded day with its percentage, oldest first', () => {
     const rows = section(report(workspace, dates.at(-1)!), 'Daily results').tables[0]!.rows
     expect(rows).toHaveLength(40)
-    expect(rows[0]!.slice(0, 5)).toEqual(['Mar 2, 2026', '1', '$1,200', '+$1,200', '+6%'])
+    expect(rows[0]!.slice(0, 6)).toEqual(['Mar 2, 2026', '1', '$1,200', '-$1,200', '+$1,200', '+6%'])
+  })
+  it('lists the target and loss limit of every trading day ahead', () => {
+    // 20,000 + 32 × 600 − 8 × 300 + 500 deposited = 37,300
+    const { rows } = section(report(workspace, dates.at(-1)!), 'Target and max loss').tables[0]!
+    expect(rows[0]!.slice(0, 8)).toEqual(['Mon, Apr 27, 2026', '1', '3', '1', '$1,200', '3.2%', '-$1,200', '-3.2%'])
+    expect(rows.length).toBeGreaterThan(20)
   })
   it('includes dates, adjustments, manual levels and the whole compound table', () => {
     const result = report(workspace, dates.at(-1)!)

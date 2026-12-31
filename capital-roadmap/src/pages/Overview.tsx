@@ -7,6 +7,7 @@ import { RiskPanel } from '../components/RiskPanel'
 import { TargetLine } from '../components/TargetCard'
 import { Amount, Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
 import { computeMetrics } from '../domain/analytics'
+import { planByDay } from '../domain/dayPlan'
 import { longDate, mediumDate, shortDate } from '../domain/dates'
 import { capitalProgress } from '../domain/ledger'
 import { buildPeriod } from '../domain/periods'
@@ -166,6 +167,34 @@ function GoalDateCard() {
   )
 }
 
+/** What to aim for and where to stop, for today or the next session once today is done. */
+function NextSession() {
+  const { ledger, session, today } = useAccount()
+  const next = planByDay(ledger, today).find((item) => item.isAhead)
+  if (!next) return null
+  const { targets, level, opening, date } = next
+  const isToday = date === today
+  return (
+    <div className="mt-6 rounded-md border bg-well px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 className="font-semibold">
+          {isToday ? 'Today' : session.day ? 'Next trading day' : 'No trading today. Next day'}
+          <span className="font-normal text-muted">, {longDate(date)}</span>
+        </h2>
+        <a href="#daily" className="text-sm text-muted underline underline-offset-4 hover:text-ink">
+          See every day
+        </a>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+        <Stat size="lg" label="Target" value={usd(targets.grossProfit)} tone="up" hint={`${shareOf(targets.grossProfit, opening)} of the balance`} />
+        <Stat size="lg" label="Max loss" value={usd(-targets.maxLoss)} tone="down" hint={`${shareOf(targets.maxLoss, opening)} of the balance`} />
+        <Stat size="lg" label="Withdraw if met" value={usd(targets.withdrawal)} hint={`${shareOf(targets.withdrawal, targets.grossProfit)} of the target`} />
+        <Stat size="lg" label="Trades" value={level.tradesPerDay} hint={`${plural(level.minis, 'mini')} each, Level ${level.id}`} />
+      </dl>
+    </div>
+  )
+}
+
 export function Overview() {
   const { ledger, session, today, isDemo, loadDemo } = useAccount()
   const openRecord = useRecordDialog()
@@ -235,6 +264,8 @@ export function Overview() {
             </p>
           </div>
         </div>
+
+        <NextSession />
 
         <div className="mt-7">
           <CapitalRail

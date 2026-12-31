@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DayPlanCard } from '../components/DayPlan'
 import { DayTable } from '../components/DayTable'
 import { RiskPanel } from '../components/RiskPanel'
 import { TargetLine } from '../components/TargetCard'
@@ -24,7 +25,7 @@ export function Daily() {
     <>
       <PageHeader
         title="Daily Performance"
-        description="Today's result against the plan, and every recorded day at the level it was traded with."
+        description="Today's result against the plan, the target and max loss of every day, and your recorded results."
       />
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -69,6 +70,8 @@ export function Daily() {
         </Card>
         <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} capital={opening} showMethod />
       </div>
+
+      <DayPlanCard />
 
       <Card
         title="Recorded days"

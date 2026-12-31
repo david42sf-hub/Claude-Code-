@@ -315,8 +315,8 @@ describe('goal dates', () => {
     expect(pace).toBeNull()
     expect(goals.map((goal) => goal.amount)).toEqual([30_000, 40_000, 50_000, 80_000])
     expect(goals.every((goal) => goal.atPace === null)).toBe(true)
-    // 55 trading days at 242 a year = 83 calendar days, today included
-    expect(goals.at(-1)!.atPlan).toBe('2026-05-25') // the 23rd is a Saturday
+    // 55 weekdays, today included
+    expect(goals.at(-1)!.atPlan).toBe('2026-05-15')
   })
   it('matches the plan when results match the targets', () => {
     const { goals } = forecast([record('2026-03-02', 1200, 600)], '2026-03-02')

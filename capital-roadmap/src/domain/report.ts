@@ -1,7 +1,8 @@
 import { changeOf, percent, plural, shareOf, signedUsd, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
 import { COMPOUND_2027, compoundDays, compoundTotals, groupCompound, type CompoundRow } from './compound'
-import { mediumDate, monthName } from './dates'
+import { longDate, mediumDate, monthName } from './dates'
+import { planByDay } from './dayPlan'
 import { capitalProgress, currentSession, type Ledger } from './ledger'
 import { targetsFor } from './levels'
 import { cents, percentOf } from './money'
@@ -152,12 +153,13 @@ export function buildReport(
     tables: count
       ? [
           {
-            head: ['Date', 'Level', 'Target', 'P&L', 'P&L %', 'Withdrawn', 'Reinvested', 'Limit used', 'Balance', 'Growth', 'Note'],
-            text: [10],
+            head: ['Date', 'Level', 'Target', 'Max loss', 'P&L', 'P&L %', 'Withdrawn', 'Reinvested', 'Limit used', 'Balance', 'Growth', 'Note'],
+            text: [11],
             rows: ledger.days.map((day) => [
               mediumDate(day.date),
               String(day.level.id),
               usd(day.targets.grossProfit),
+              usd(-day.targets.maxLoss),
               signedUsd(day.grossPnl),
               changeOf(day.grossPnl, day.opening),
               usd(day.withdrawal),
@@ -170,6 +172,31 @@ export function buildReport(
           },
         ]
       : [],
+  }
+
+  const ahead: ReportSection = {
+    title: 'Target and max loss, day by day',
+    intro:
+      'Trading days ahead, assuming every target is met: theoretical, not guaranteed. Percentages compare with the balance each day opens with; growth, with the starting capital.',
+    tables: [
+      {
+        head: ['Day', 'Level', 'Trades', 'Minis', 'Target', 'Target %', 'Max loss', 'Max loss %', 'Balance if met', 'Growth'],
+        rows: planByDay(ledger, today)
+          .filter((item) => item.isAhead)
+          .map(({ date, level, targets, opening, closing }) => [
+            longDate(date),
+            String(level.id),
+            String(level.tradesPerDay),
+            String(level.minis),
+            usd(targets.grossProfit),
+            shareOf(targets.grossProfit, opening),
+            usd(-targets.maxLoss),
+            shareOf(-targets.maxLoss, opening),
+            usd(closing!),
+            changeOf(closing! - start, start),
+          ]),
+      },
+    ],
   }
 
   const periodTable = (kind: PeriodKind, title: string): ReportTable => ({
@@ -223,6 +250,7 @@ export function buildReport(
     sections: [
       summary,
       roadmap,
+      ahead,
       daily,
       {
         title: 'Weekly and monthly results',

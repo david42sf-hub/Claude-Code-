@@ -1,5 +1,6 @@
 import { computeMetrics } from './analytics'
 import { addDays, daysBetween, endOfYear, startOfYear, weekday } from './dates'
+import { nextTradingDay } from './dayPlan'
 import type { Ledger, Session } from './ledger'
 import { levelForCapital, targetsFor } from './levels'
 import { cents, clamp } from './money'
@@ -205,10 +206,21 @@ export function forecastGoals(ledger: Ledger, session: Session, today: ISODate):
       settings: { ...settings, withdrawalPct: pace.withdrawalPct },
       scenario: pace.scenario,
     })
-  const dateOf = (day: number | null | undefined, frequency: number) =>
-    day == null
-      ? null
-      : dateOfTradingDay(day, frequency, today, recorded, settings.tradingDaysPerWeek)
+  // Dates come from the same calendar as the day-by-day list, so both always agree. Only a
+  // history with fewer sessions than planned spreads the pace over more days.
+  const dates: ISODate[] = []
+  const planDate = (nth: number | null | undefined) => {
+    if (nth == null) return null
+    while (dates.length < nth) {
+      const from = dates.length ? addDays(dates.at(-1)!, 1) : recorded ? addDays(today, 1) : today
+      dates.push(nextTradingDay(from, settings.tradingDaysPerWeek))
+    }
+    return dates[nth - 1] ?? today
+  }
+  const paceDate = (nth: number | null | undefined) =>
+    actual >= planned || nth == null
+      ? planDate(nth)
+      : dateOfTradingDay(nth, actual, today, recorded, settings.tradingDaysPerWeek)
   return {
     days: days.length,
     pace,
@@ -218,8 +230,8 @@ export function forecastGoals(ledger: Ledger, session: Session, today: ISODate):
         : [
             {
               amount,
-              atPace: dateOf(paced?.milestones[index]!.day, actual),
-              atPlan: dateOf(day, planned),
+              atPace: paceDate(paced?.milestones[index]!.day),
+              atPlan: planDate(day),
             },
           ],
     ),

@@ -27,6 +27,7 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Losing days** have no withdrawal and no reinvestment.
 - **Levels** depend on the highest balance reached before the session. Crossing a threshold takes effect on the next trading day. Losses never lower the level; a manual choice in Settings applies from its date onward.
 - **Targets**: gross profit = trades × minis × profit per trade. Withdrawal and reinvestment split it by percentage. Maximum daily loss = reinvestment target × multiplier.
+- **Day by day plan** (Daily Performance, and the PDF) lists the target and loss limit of each trading day. Days ahead assume every target is met. It skips weekends, January 1, December 25 and the 2027 holidays of the Compound table.
 - **Percentages** compare an amount with the balance the day, week or month opened with. Totals and growth compare with the starting capital, and level parameters with the level's threshold.
 - **Weeks and months** add up each recorded day at its own level. Planned days without a result use the level in force at the end of the period. If more days are recorded than planned, all of them count.
 - **Daily risk** = the day's realized net loss ÷ limit. A profit uses no capacity and does not raise the limit. Warning at 75%, critical at 90%, breached at 100%.
@@ -34,7 +35,7 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Balance adjustments** (setting the current balance by hand) move the balance but are never profit, loss or withdrawal.
 - **Changing settings** recalculates targets, levels and limits for all recorded days. Recorded results and withdrawals stay as entered.
 - **Projections** are theoretical. Losing days are spread evenly instead of drawn at random, so the same inputs always give the same result.
-- **Goal dates** continue your recorded win rate, average win and loss (as % of target and limit) and actual withdrawal share. Trading days become calendar dates using the configured trading days a year, or your real frequency if it is lower after four weeks. Under 20 recorded days they are marked as an early estimate.
+- **Goal dates** continue your recorded win rate, average win and loss (as % of target and limit) and actual withdrawal share. Dates follow the calendar of the day by day plan, or your real frequency if it is lower after four weeks. Under 20 recorded days they are marked as an early estimate.
 - **Compound** is a fixed theoretical table for 2027: $20,000 growing 2% every trading day, 95% reinvested and 5% cashed out. It is separate from the account and its levels. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
 
 ## Data
