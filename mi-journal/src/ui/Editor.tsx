@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { edit, flush, isStale, resetStatus, unsavedText, useSaveStatus } from '../autosave'
 import { db, hasText, photosOf } from '../db'
-import { longDate, monthName, weekday, type DayKey } from '../dates'
+import { capitalize, kindOf, longDate, monthName, MONTHS, weekday, type SheetKey } from '../dates'
 import { addPhotos } from '../photos'
 import { quoteFor } from '../quotes'
 import { pieces } from '../search'
@@ -12,18 +12,19 @@ import { Memories } from './Memories'
 import { Photos } from './Photos'
 
 interface Props {
-  date: DayKey
+  date: SheetKey
   /** Hacia dónde se pasó la página: -1 atrás, 1 adelante, 0 al abrir la app. */
   dir: number
   terms: string[]
-  isToday: boolean
-  onOpen: (day: DayKey) => void
+  /** Es la hoja de hoy, la de este mes o la de este año. */
+  isNow: boolean
+  onOpen: (key: SheetKey) => void
   onDelete: () => void
   onToast: (toast: Toast) => void
 }
 
-/** La hoja de un día. Se monta de nuevo (key) cada vez que se abre otro. */
-export function Editor({ date, dir, terms, isToday, onOpen, onDelete, onToast }: Props) {
+/** La hoja de un día, de un mes o de un año. Se monta de nuevo (key) cada vez que se abre otro. */
+export function Editor({ date, dir, terms, isNow, onOpen, onDelete, onToast }: Props) {
   // null = aún no se sabe qué hay en ese día; hasta entonces no se puede escribir encima.
   const [text, setText] = useState<string | null>(() => unsavedText(date) ?? null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -35,7 +36,8 @@ export function Editor({ date, dir, terms, isToday, onOpen, onDelete, onToast }:
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const ready = text !== null
-  const quote = quoteFor(date)
+  const kind = kindOf(date)
+  const quote = kind === 'dia' ? quoteFor(date) : null
 
   const write = (next: string) => {
     setText(next)
@@ -109,16 +111,20 @@ export function Editor({ date, dir, terms, isToday, onOpen, onDelete, onToast }:
       <div className="sheet-head">
         <h1>
           <span className="sr">{longDate(date)}</span>
-          <span className="number" aria-hidden="true">{Number(date.slice(8))}</span>
+          <span className={kind === 'mes' ? 'number word' : 'number'} aria-hidden="true">
+            {kind === 'dia' ? Number(date.slice(8)) : kind === 'mes' ? capitalize(MONTHS[Number(date.slice(5)) - 1]) : date}
+          </span>
           <span className="names" aria-hidden="true">
-            <b>{weekday(date)}</b>
-            {monthName(date.slice(0, 7))}
+            <b>{kind === 'dia' ? weekday(date) : kind === 'mes' ? date.slice(0, 4) : 'Año'}</b>
+            {kind === 'dia' ? monthName(date.slice(0, 7)) : `Tu hoja del ${kind === 'mes' ? 'mes' : 'año'}`}
           </span>
         </h1>
-        <figure className="quote">
-          <blockquote>{quote.text}</blockquote>
-          <figcaption>{quote.source}</figcaption>
-        </figure>
+        {quote && (
+          <figure className="quote">
+            <blockquote>{quote.text}</blockquote>
+            <figcaption>{quote.source}</figcaption>
+          </figure>
+        )}
         <div className="sheet-tools">
           <p className={`status ${status}`} role="status">
             {status === 'saving' ? 'Guardando…' : status === 'error' ? (
@@ -137,7 +143,7 @@ export function Editor({ date, dir, terms, isToday, onOpen, onDelete, onToast }:
               <Icon name="image" /> {adding ? 'Guardando…' : 'Añadir foto'}
             </button>
             <button type="button" className="quiet" onClick={onDelete} disabled={!text?.trim() && photos.length === 0}>
-              <Icon name="trash" /> Borrar<span className="wide"> día</span>
+              <Icon name="trash" /> Borrar<span className="wide"> {kind === 'dia' ? 'día' : 'hoja'}</span>
             </button>
             <input
               ref={picker}
@@ -183,7 +189,7 @@ export function Editor({ date, dir, terms, isToday, onOpen, onDelete, onToast }:
           onBlur={() => void flush()}
         />
       </div>
-      <Memories date={date} isToday={isToday} onOpen={onOpen} />
+      <Memories date={date} isNow={isNow} onOpen={onOpen} />
     </article>
   )
 }

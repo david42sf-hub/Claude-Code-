@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { db, saveDay } from './db'
-import { isDayKey, type DayKey } from './dates'
+import { isSheetKey, type DayKey } from './dates'
 
 /**
  * Autoguardado. Lo escrito queda en `pending` hasta que IndexedDB confirma; si un guardado
@@ -116,7 +116,7 @@ export async function recoverDraft() {
     return
   }
   for (const [date, text] of Object.entries(draft.unsaved)) {
-    if (!isDayKey(date)) continue
+    if (!isSheetKey(date)) continue
     const entry = await db.entries.get(date)
     if (!entry || entry.updatedAt < draft.at) await saveDay(date, text)
   }

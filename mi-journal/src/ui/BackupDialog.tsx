@@ -4,7 +4,7 @@ import { flush } from '../autosave'
 import { parseBackup, planRestore, type RestorePlan } from '../backup'
 import { lastCopyDay, makeCopy } from '../copy'
 import { allDays } from '../db'
-import { countDays, dayMonthYear } from '../dates'
+import { countSheets, dayMonthYear, kindOf } from '../dates'
 import { SaveError } from '../save'
 import { Icon } from './Icon'
 import { MergeFlow } from './MergeFlow'
@@ -13,6 +13,7 @@ import { Modal } from './Modal'
 interface Opened {
   name: string
   total: number
+  mixed: boolean
   unreadable: number
   plan: RestorePlan
 }
@@ -21,7 +22,7 @@ export const madeText = (name: string) =>
   `Copia hecha: busca ${name} donde se guardan tus descargas y pásala también a otro sitio, como la nube o tu correo.`
 
 export function BackupDialog({ onClose }: { onClose: () => void }) {
-  const total = useLiveQuery(async () => (await allDays()).length)
+  const total = useLiveQuery(async () => (await allDays()).map((d) => d.date))
   const [last, setLast] = useState(lastCopyDay)
   const [made, setMade] = useState('')
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -47,7 +48,7 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
     try {
       const { days, unreadable } = parseBackup(await file.text())
       await flush()
-      setOpened({ name: file.name, total: days.length, unreadable, plan: await planRestore(days) })
+      setOpened({ name: file.name, total: days.length, mixed: days.some((d) => kindOf(d.date) !== 'dia'), unreadable, plan: await planRestore(days) })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo leer el archivo.')
     }
@@ -62,6 +63,7 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
         action="Restaurar"
         fileName={opened.name}
         total={opened.total}
+        mixed={opened.mixed}
         notes={unreadable ? [unreadable === 1 ? '1 elemento del archivo no se puede leer y se omitirá' : `${unreadable} elementos del archivo no se pueden leer y se omitirán`] : []}
         plan={opened.plan}
         onBack={() => setOpened(null)}
@@ -78,11 +80,11 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
           otro sitio: con ella puedes recuperar todo o llevarlo a otro equipo.
         </p>
         <p className="hint">
-          {total === undefined ? ' ' : total === 0 ? 'Todavía no hay nada guardado.' : `Tienes ${countDays(total)} con contenido.`}{' '}
+          {total === undefined ? ' ' : total.length === 0 ? 'Todavía no hay nada guardado.' : `Tienes ${countSheets(total)} con contenido.`}{' '}
           {last && `Última copia: ${dayMonthYear(last)}.`}
         </p>
         <div className="actions">
-          <button type="button" className="primary" onClick={() => void backUp()} disabled={!total || busy}>
+          <button type="button" className="primary" onClick={() => void backUp()} disabled={!total?.length || busy}>
             <Icon name="download" /> {busy ? 'Preparando…' : 'Descargar copia'}
           </button>
           <button type="button" className="secondary" onClick={() => input.current!.click()}>Restaurar una copia…</button>

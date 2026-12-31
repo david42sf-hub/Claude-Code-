@@ -22,6 +22,10 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 
 `npm run build:claude` genera `dist-claude/`, la misma app para publicarla como página privada en claude.ai (permisos `downloads`, `ui` y `sample` con imágenes). Ahí no se puede instalar ni abrir sin internet, y las descargas piden confirmación. Los textos y las fotos siguen en IndexedDB, en el navegador. La única excepción es «Pasar a texto», que solo existe aquí: al pulsarlo, esa foto se envía a Claude para transcribirla.
 
+## Hojas
+
+Cada día, cada mes y cada año tienen su propia hoja en blanco. Se guardan juntas, con la clave `AAAA-MM-DD`, `AAAA-MM` o `AAAA`, así que todas entran en la búsqueda, las descargas y la copia. Al descargar un mes o un año se incluye también su hoja.
+
 ## Importar y fotos
 
 - *Importar* lee CSV de otras apps: detecta el separador, la fecha y la columna del texto, y se pueden cambiar. Si una fecha como 03/04/2026 es ambigua, pregunta. Los días que ya existen se conservan, reemplazan o unen, según se elija.
@@ -38,7 +42,7 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 
 | Archivo | Qué hace |
 |---|---|
-| `src/db.ts` | Base de datos (Dexie): un registro por día, con la fecha local `AAAA-MM-DD` como clave |
+| `src/db.ts` | Base de datos (Dexie): un registro por hoja (día, mes o año), con su fecha local como clave |
 | `src/autosave.ts` | Autoguardado, reintentos y borrador de emergencia al cerrar |
 | `src/backup.ts` | Copia de seguridad y restauración |
 | `src/copy.ts` | Hace la copia y decide cuándo recordarla: a las dos semanas, si hay algo nuevo |

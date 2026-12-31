@@ -1,5 +1,5 @@
 import type { Incoming } from './backup'
-import { isDayKey, MONTHS, toKey, type DayKey } from './dates'
+import { isDayKey, isSheetKey, MONTHS, toKey, type DayKey } from './dates'
 
 /** Lee un CSV de cualquier app: UTF-8, UTF-16 o el Windows-1252 de los Excel antiguos. */
 export function decode(buffer: ArrayBuffer): string {
@@ -91,6 +91,7 @@ export function parseTime(cell: string): number | null {
   return h < 24 && Number(m[2]) < 60 ? h * 60 + Number(m[2]) : null
 }
 
+const YEAR = /^(19|20)\d{2}$/
 const NUMERIC = /^(?:[a-z]+\.?,?\s+)?(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/
 
 export function parseMoment(cell: string, order: DateOrder): Moment | null {
@@ -104,6 +105,8 @@ export function parseMoment(cell: string, order: DateOrder): Moment | null {
     const d = /^\d+$/.test(s) ? new Date(Number(s) * (s.length === 10 ? 1000 : 1)) : new Date(cell.trim().replace(' ', 'T'))
     return Number.isNaN(d.getTime()) ? null : { date: toKey(d), time: d.getHours() * 60 + d.getMinutes() }
   }
+  // Las hojas de mes y de año de este mismo journal: '2026-12', '2026'.
+  if (/^\d{4}-\d{2}$/.test(s) || YEAR.test(s)) return isSheetKey(s) ? { date: s, time: null } : null
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s) ?? /^(\d{4})(\d{2})(\d{2})(?!\d)/.exec(s)
   if (m) return build(+m[1], +m[2], +m[3])
   m = NUMERIC.exec(s)
@@ -143,8 +146,10 @@ export interface Guess {
 
 export function guessColumns({ headers, rows }: Table): Guess {
   const sample = rows.slice(0, 200)
-  const dated = headers.map((_, i) => {
-    const cells = sample.map((r) => r[i] ?? '').filter((c) => c.trim())
+  const dated = headers.map((h, i) => {
+    // Una columna suelta con el año no es la fecha, salvo que se llame así.
+    const isDate = /fecha|date/.test(plain(h))
+    const cells = sample.map((r) => r[i] ?? '').filter((c) => c.trim() && (isDate || !YEAR.test(c.trim())))
     return cells.length ? cells.filter((c) => parseMoment(c, 'dma') ?? parseMoment(c, 'mda')).length / cells.length : 0
   })
   const best = Math.max(...dated)

@@ -1,24 +1,25 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { DayKey } from './dates'
+import { kindOf, type DayKey, type SheetKey } from './dates'
 
+/** Lo escrito en una hoja: la de un día, la de un mes o la de un año. */
 export interface Entry {
-  date: DayKey
+  date: SheetKey
   text: string
   createdAt: number
   updatedAt: number
 }
 
-/** Una foto de un día, siempre en JPEG. Se guarda en la misma base del dispositivo que los textos. */
+/** Una foto de una hoja, siempre en JPEG. Se guarda en la misma base del dispositivo que los textos. */
 export interface Photo {
   id: string
-  date: DayKey
+  date: SheetKey
   width: number
   height: number
   bytes: Uint8Array
   createdAt: number
 }
 
-/** Un día con contenido: texto, fotos o las dos cosas. */
+/** Una hoja con contenido: texto, fotos o las dos cosas. */
 export interface Day extends Entry {
   photoCount: number
 }
@@ -32,7 +33,7 @@ db.version(2).stores({ entries: 'date', photos: 'id, date' })
 
 export const hasText = (e: { text: string } | undefined | null): boolean => !!e && e.text.trim() !== ''
 
-/** Todos los días con texto o fotos, del más antiguo al más reciente. */
+/** Todas las hojas con texto o fotos, de la más antigua a la más reciente. */
 export function allDays(): Promise<Day[]> {
   return db.transaction('r', db.entries, db.photos, async () => {
     const counts = new Map<DayKey, number>()
@@ -48,11 +49,21 @@ export function allDays(): Promise<Day[]> {
   })
 }
 
+/** Entre dos fechas también caen, por orden, las hojas de los meses: aquí solo cuentan los días. */
+const isDay = (key: SheetKey) => kindOf(key) === 'dia'
+
 /** Qué días tienen texto y cuáles fotos, entre dos fechas (incluidas). */
 export async function writtenDays(from: DayKey, to: DayKey): Promise<{ text: Set<DayKey>; photos: Set<DayKey> }> {
   const entries = await db.entries.where('date').between(from, to, true, true).toArray()
   const photos = (await db.photos.where('date').between(from, to, true, true).keys()) as DayKey[]
-  return { text: new Set(entries.filter(hasText).map((d) => d.date)), photos: new Set(photos) }
+  return { text: new Set(entries.filter(hasText).map((d) => d.date).filter(isDay)), photos: new Set(photos.filter(isDay)) }
+}
+
+/** Cuáles de estas hojas tienen texto o fotos. */
+export async function filled(keys: SheetKey[]): Promise<Set<SheetKey>> {
+  const entries = await db.entries.bulkGet(keys)
+  const photos = (await db.photos.where('date').anyOf(keys).keys()) as SheetKey[]
+  return new Set([...keys.filter((_, i) => hasText(entries[i])), ...photos])
 }
 
 export const photosOf = (date: DayKey): Promise<Photo[]> => db.photos.where('date').equals(date).sortBy('createdAt')

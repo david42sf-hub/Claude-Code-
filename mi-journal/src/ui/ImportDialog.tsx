@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { flush } from '../autosave'
 import { planRestore, type RestorePlan } from '../backup'
 import { daysFromCsv, decode, detectOrder, guessColumns, parseCsv, type DateOrder, type Table } from '../csv'
-import { countDays, longDate } from '../dates'
+import { countSheets, kindOf, longDate } from '../dates'
 import { MergeFlow } from './MergeFlow'
 import { Modal } from './Modal'
 
@@ -56,6 +56,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         action="Importar"
         fileName={opened.name}
         total={read.days.length}
+        mixed={read.days.some((d) => kindOf(d.date) !== 'dia')}
         notes={notes}
         plan={plan}
         onBack={() => setPlan(null)}
@@ -127,7 +128,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               : !order ? 'Elige cómo se leen las fechas.'
               : textColumns.length === 0 ? 'Elige al menos una columna con texto.'
               : read!.days.length === 0 ? 'No hay ninguna fila con fecha y texto en esas columnas.'
-              : countDays(read!.days.length) + ' con notas'}
+              : countSheets(read!.days.map((d) => d.date)) + ' con notas'}
           </p>
           <button type="button" className="secondary" onClick={() => setOpened(null)}>Volver</button>
           <button

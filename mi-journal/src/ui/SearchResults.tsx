@@ -1,15 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { allDays } from '../db'
-import { dayMonthYear, weekday, type DayKey } from '../dates'
+import { countSheets, longDate, type SheetKey } from '../dates'
 import { search } from '../search'
 
 const PAGE = 50
 
 interface Props {
   query: string
-  selected: DayKey
-  onOpen: (day: DayKey) => void
+  selected: SheetKey
+  onOpen: (key: SheetKey) => void
 }
 
 export function SearchResults({ query, selected, onOpen }: Props) {
@@ -19,13 +19,13 @@ export function SearchResults({ query, selected, onOpen }: Props) {
   return (
     <section className="results" aria-label="Resultados de la búsqueda">
       <p role="status">
-        {results.length === 0 ? 'Ningún día contiene eso.' : results.length === 1 ? '1 día' : `${results.length} días`}
+        {results.length === 0 ? 'Ninguna hoja contiene eso.' : countSheets(results.map((r) => r.date))}
       </p>
       <ul>
         {results.slice(0, shown).map((r) => (
           <li key={r.date}>
             <button type="button" className={r.date === selected ? 'on' : ''} onClick={() => onOpen(r.date)}>
-              <strong>{weekday(r.date)}, {dayMonthYear(r.date)}</strong>
+              <strong>{longDate(r.date)}</strong>
               <span>{r.snippet.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : p.text))}</span>
             </button>
           </li>

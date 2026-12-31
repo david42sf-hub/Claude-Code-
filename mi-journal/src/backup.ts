@@ -1,6 +1,6 @@
 import { fromBase64, toBase64 } from './bytes'
 import { db, hasText, joinTexts, photosOf, type Day, type Entry, type Photo } from './db'
-import { isDayKey, longDate, type DayKey } from './dates'
+import { isSheetKey, longDate, type DayKey } from './dates'
 
 /**
  * El mismo formato sirve para la copia de seguridad y para descargar en JSON; los dos se pueden restaurar.
@@ -59,7 +59,7 @@ export function parseBackup(raw: string): BackupFile {
   const byDate = new Map<DayKey, Incoming>()
   let unreadable = 0
   for (const item of list) {
-    if (!item || !isDayKey(item.fecha) || typeof item.texto !== 'string') {
+    if (!item || !isSheetKey(item.fecha) || typeof item.texto !== 'string') {
       unreadable++
       continue
     }
@@ -137,7 +137,7 @@ export interface RestoreResult {
  */
 export async function applyRestore(plan: RestorePlan, choices: Map<DayKey, Choice>): Promise<RestoreResult> {
   const missing = plan.conflicts.find((c) => !choices.has(c.date))
-  if (missing) throw new Error(`Falta decidir qué hacer con el ${longDate(missing.date)}.`)
+  if (missing) throw new Error(`Falta decidir qué hacer con ${longDate(missing.date)}.`)
 
   const result = { added: 0, replaced: 0, joined: 0, kept: 0, photos: 0 }
   const changes: { before: Entry | undefined; after: Entry }[] = []

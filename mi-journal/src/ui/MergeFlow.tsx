@@ -16,6 +16,8 @@ interface Props {
   action: string
   fileName: string
   total: number
+  /** Trae también hojas de meses o de años: entonces se cuentan hojas, no días. */
+  mixed: boolean
   /** Avisos sobre lo que no se pudo leer del archivo. */
   notes?: string[]
   plan: RestorePlan
@@ -24,7 +26,10 @@ interface Props {
 }
 
 /** Incorpora días de un archivo: pregunta por los que ya existen, aplica y deja deshacer. */
-export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [], plan, onBack, onClose }: Props) {
+export function MergeFlow({ title, doneTitle, action, fileName, total, mixed, notes = [], plan, onBack, onClose }: Props) {
+  const count = (n: number) => (mixed ? `${n} ${n === 1 ? 'hoja' : 'hojas'}` : countDays(n))
+  /** 'añadido', 'añadidos', 'añadida' o 'añadidas' */
+  const agree = (stem: string, n: number) => `${stem}${mixed ? 'a' : 'o'}${n === 1 ? '' : 's'}`
   const [choices, setChoices] = useState<Map<DayKey, Choice>>(new Map())
   const [shown, setShown] = useState(PAGE)
   const [result, setResult] = useState<RestoreResult | null>(null)
@@ -46,10 +51,10 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [
 
   if (result) {
     const lines = [
-      result.added && `${countDays(result.added)} ${result.added === 1 ? 'añadido' : 'añadidos'}`,
-      result.joined && `${countDays(result.joined)} con los dos textos unidos`,
-      result.replaced && `${countDays(result.replaced)} ${result.replaced === 1 ? 'reemplazado' : 'reemplazados'}`,
-      result.kept && `${countDays(result.kept)} como ${result.kept === 1 ? 'estaba' : 'estaban'}`,
+      result.added && `${count(result.added)} ${agree('añadid', result.added)}`,
+      result.joined && `${count(result.joined)} con los dos textos unidos`,
+      result.replaced && `${count(result.replaced)} ${agree('reemplazad', result.replaced)}`,
+      result.kept && `${count(result.kept)} como ${result.kept === 1 ? 'estaba' : 'estaban'}`,
       result.photos && `${countPhotos(result.photos)} ${result.photos === 1 ? 'añadida' : 'añadidas'}`,
     ].filter(Boolean)
     const changed = result.added + result.joined + result.replaced + result.photos > 0
@@ -94,11 +99,11 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [
   const undecided = conflicts.filter((c) => !choices.has(c.date)).length
   const all = CHOICES.find((o) => conflicts.length > 0 && conflicts.every((c) => choices.get(c.date) === o.id))?.id
   const nothing = fresh.length + photosOnly.length + conflicts.length === 0
-  const item = (n: number, text: ReactNode) => n > 0 && <li>{countDays(n)} {text}</li>
+  const item = (n: number, text: ReactNode) => n > 0 && <li>{count(n)} {text}</li>
   return (
     <Modal title={title} onClose={onClose}>
       <div className="modal-body">
-        <p className="big">El archivo trae {countDays(total)}</p>
+        <p className="big">El archivo trae {count(total)}</p>
         <p className="hint file">{fileName}</p>
         <ul className="summary">
           {item(fresh.length, `que no tienes aquí: se ${fresh.length === 1 ? 'añade' : 'añaden'}`)}
@@ -110,7 +115,7 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [
         {conflicts.length > 0 && (
           <>
             <fieldset>
-              <legend>{conflicts.length === 1 ? 'Qué hago con ese día' : 'Para todos los que ya existen'}</legend>
+              <legend>{conflicts.length === 1 ? 'Qué hago con lo que ya tienes' : 'Para todo lo que ya existe'}</legend>
               <div className="chips">
                 {CHOICES.map((o) => (
                   <label key={o.id}>
@@ -127,7 +132,7 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [
               {conflicts.some((c) => c.incoming.photos.length > 0) && (
                 <p className="hint">Si reemplazas o unes, también se añaden las fotos del archivo. Las que ya tienes no se quitan nunca.</p>
               )}
-              {conflicts.length > 1 && <p className="hint">O decide día por día:</p>}
+              {conflicts.length > 1 && <p className="hint">O decide uno por uno:</p>}
             </fieldset>
             {conflicts.slice(0, shown).map((c) => (
               <section className="conflict" key={c.date}>
@@ -155,7 +160,7 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [
             ))}
             {conflicts.length > shown && (
               <button type="button" className="secondary" onClick={() => setShown((n) => n + PAGE)}>
-                Mostrar más días ({conflicts.length - shown})
+                Mostrar más ({conflicts.length - shown})
               </button>
             )}
           </>
@@ -163,7 +168,7 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, notes = [
         {error && <p className="error" role="alert">{error}</p>}
       </div>
       <footer>
-        <p role="status">{nothing ? 'No hay nada nuevo que añadir.' : undecided > 0 ? `Falta decidir ${countDays(undecided)}.` : ''}</p>
+        <p role="status">{nothing ? 'No hay nada nuevo que añadir.' : undecided > 0 ? `Falta decidir ${count(undecided)}.` : ''}</p>
         <button type="button" className="secondary" onClick={onBack}>Volver</button>
         <button type="button" className="primary" disabled={busy || nothing || undecided > 0} onClick={() => void apply()}>
           {action}

@@ -1,7 +1,7 @@
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { toBackup } from '../backup'
 import { photosOf, type Day, type Entry, type Photo } from '../db'
-import { longDate, type DayKey } from '../dates'
+import { firstDay, kindOf, lastDay, longDate, type DayKey, type SheetKey } from '../dates'
 
 export const FORMATS = [
   { id: 'pdf', label: 'PDF', mime: 'application/pdf' },
@@ -14,7 +14,7 @@ export const FORMATS = [
 export type Format = (typeof FORMATS)[number]['id']
 
 export type Selection =
-  | { kind: 'dia'; date: DayKey }
+  | { kind: 'dia'; date: SheetKey }
   | { kind: 'marcados'; dates: Set<DayKey> }
   | { kind: 'rango'; from: DayKey; to: DayKey }
   | { kind: 'mes'; month: string }
@@ -26,9 +26,9 @@ export function pick<T extends Entry>(days: T[], s: Selection): T[] {
     switch (s.kind) {
       case 'dia': return date === s.date
       case 'marcados': return s.dates.has(date)
-      case 'rango': return date >= s.from && date <= s.to
-      case 'mes': return date.startsWith(`${s.month}-`)
-      case 'anio': return date.startsWith(`${s.year}-`)
+      case 'rango': return firstDay(date) >= s.from && lastDay(date) <= s.to
+      case 'mes': return date.startsWith(s.month)
+      case 'anio': return date.startsWith(s.year)
       case 'todo': return true
     }
   })
@@ -36,10 +36,11 @@ export function pick<T extends Entry>(days: T[], s: Selection): T[] {
 
 /** Nombre sin extensión: 'journal_2026-12-28', 'journal_2026-12-01_a_2026-12-28', 'journal_2026-12'… */
 export function baseName(days: Entry[], s: Selection): string {
-  const first = days[0]?.date
-  const last = days.at(-1)?.date
+  const dated = days.filter((d) => kindOf(d.date) === 'dia')
+  const first = (dated[0] ?? days[0])?.date
+  const last = (dated.at(-1) ?? days.at(-1))?.date
   switch (s.kind) {
-    case 'dia': return `journal_${s.date}`
+    case 'dia': return `journal_${kindOf(s.date) === 'dia' ? '' : 'hoja_'}${s.date}`
     case 'marcados': return days.length === 1 ? `journal_${first}` : `journal_${days.length}-dias_${first}_a_${last}`
     case 'rango': return s.from === s.to ? `journal_${s.from}` : `journal_${s.from}_a_${s.to}`
     case 'mes': return `journal_${s.month}`

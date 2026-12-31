@@ -2,8 +2,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { flush } from '../autosave'
-import { deleteDay, undeleteDay } from '../db'
-import { addDays, longDate, monthOf, todayKey, type DayKey } from '../dates'
+import { deleteDay, filled, undeleteDay } from '../db'
+import { addSheets, firstDay, kindOf, longDate, monthOf, sheetAs, todayKey, type DayKey, type SheetKey, type SheetKind } from '../dates'
 import { keepLook, lookOf, paint, savedLook } from '../looks'
 import { termsOf } from '../search'
 import { copyReminder, makeCopy, remindLater } from '../copy'
@@ -20,6 +20,17 @@ import { Modal } from './Modal'
 import { SearchResults } from './SearchResults'
 import { YearDialog } from './YearDialog'
 
+const KINDS: { id: SheetKind; label: string }[] = [
+  { id: 'dia', label: 'Día' },
+  { id: 'mes', label: 'Mes' },
+  { id: 'anio', label: 'Año' },
+]
+const TURN = {
+  dia: ['Día anterior', 'Día siguiente'],
+  mes: ['Hoja del mes anterior', 'Hoja del mes siguiente'],
+  anio: ['Hoja del año anterior', 'Hoja del año siguiente'],
+}
+
 export interface Toast {
   text: string
   action?: string
@@ -28,7 +39,7 @@ export interface Toast {
 
 export function App() {
   const [today, setToday] = useState(todayKey)
-  const [{ date, dir }, setOpen] = useState<{ date: DayKey; dir: number }>({ date: today, dir: 0 })
+  const [{ date, dir }, setOpen] = useState<{ date: SheetKey; dir: number }>({ date: today, dir: 0 })
   const [month, setMonth] = useState(monthOf(today))
   const [query, setQuery] = useState('')
   const [look, setLook] = useState(savedLook)
@@ -38,14 +49,20 @@ export function App() {
   // Se vuelve a mirar al cambiar el día, al hacer una copia o al cerrar el aviso.
   const [copyCheck, setCopyCheck] = useState(0)
   const reminder = useLiveQuery(() => copyReminder(), [today, copyCheck, dialog])
+  /** Último día abierto: al volver de la hoja del mes o del año se regresa a él. */
+  const lastDay = useRef<DayKey>(today)
+  const kind = kindOf(date)
+  const sheets = KINDS.map((k) => ({ ...k, key: k.id === kind ? date : sheetAs(k.id, date, [lastDay.current, today]) }))
+  const written = useLiveQuery(() => filled(sheets.slice(1).map((s) => s.key)), [date])
   const sheet = useRef<HTMLElement>(null)
 
   const deferred = useDeferredValue(query)
   const terms = useMemo(() => termsOf(deferred), [deferred])
 
-  const openDay = useCallback((day: DayKey) => {
-    setOpen((o) => (day === o.date ? o : { date: day, dir: day < o.date ? -1 : 1 }))
-    setMonth(monthOf(day))
+  const openDay = useCallback((key: SheetKey) => {
+    if (kindOf(key) === 'dia') lastDay.current = key
+    setOpen((o) => (key === o.date ? o : { date: key, dir: key < o.date ? -1 : 1 }))
+    setMonth((m) => (m.startsWith(key) ? m : monthOf(firstDay(key))))
   }, [])
 
   // El "hoy" cambia a medianoche. Al volver a la app otro día se abre el día nuevo,
@@ -101,7 +118,7 @@ export function App() {
   }
 
   /** Abre un día desde lejos (el año, un recuerdo) y lleva la vista al principio de su hoja. */
-  function goToDay(day: DayKey) {
+  function goToDay(day: SheetKey) {
     setDialog(null)
     openDay(day)
     requestAnimationFrame(() => sheet.current?.scrollIntoView({ block: 'start' }))
@@ -123,7 +140,7 @@ export function App() {
       })
     } catch (e) {
       console.error(e)
-      setToast({ text: 'No se pudo borrar el día.' })
+      setToast({ text: 'No se pudo borrar.' })
     }
   }
 
@@ -216,18 +233,32 @@ export function App() {
       </aside>
 
       <main ref={sheet}>
-        <nav className="turn" aria-label="Cambiar de día">
-          <button type="button" className="round" onClick={() => openDay(addDays(date, -1))} aria-label="Día anterior" title="Día anterior">
+        <nav className="turn" aria-label="Cambiar de hoja">
+          <div className="kinds" role="group" aria-label="Qué hoja">
+            {sheets.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={s.id === kind}
+                aria-label={`${s.label}: ${longDate(s.key).toLowerCase()}${written?.has(s.key) ? ', con contenido' : ''}`}
+                onClick={() => openDay(s.key)}
+              >
+                {s.label}
+                {written?.has(s.key) && <i aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="round" onClick={() => openDay(addSheets(date, -1))} aria-label={TURN[kind][0]} title={TURN[kind][0]}>
             <Icon name="left" />
           </button>
           <button type="button" className="pill" onClick={() => openDay(today)} disabled={date === today}>
-            {date === today ? 'Hoy' : 'Ir a hoy'}
+            {date === today ? 'Hoy' : <><span className="wide">Ir a </span>hoy</>}
           </button>
-          <button type="button" className="round" onClick={() => openDay(addDays(date, 1))} aria-label="Día siguiente" title="Día siguiente">
+          <button type="button" className="round" onClick={() => openDay(addSheets(date, 1))} aria-label={TURN[kind][1]} title={TURN[kind][1]}>
             <Icon name="right" />
           </button>
         </nav>
-        <Editor key={date} date={date} dir={dir} terms={terms} isToday={date === today} onOpen={goToDay} onDelete={() => setDialog('borrar')} onToast={setToast} />
+        <Editor key={date} date={date} dir={dir} terms={terms} isNow={today.startsWith(date)} onOpen={goToDay} onDelete={() => setDialog('borrar')} onToast={setToast} />
       </main>
 
       {dialog === 'importar' && <ImportDialog onClose={() => setDialog(null)} />}
@@ -256,13 +287,18 @@ export function App() {
         />
       )}
       {dialog === 'borrar' && (
-        <Modal title="¿Borrar este día?" small onClose={() => setDialog(null)}>
+        <Modal title={kind === 'dia' ? '¿Borrar este día?' : '¿Borrar esta hoja?'} small onClose={() => setDialog(null)}>
           <div className="modal-body">
-            <p>Se borrará todo lo del {longDate(date).toLowerCase()}, también sus fotos si las tiene. Podrás deshacerlo justo después.</p>
+            <p>
+              {kind === 'dia'
+                ? `Se borrará todo lo del ${longDate(date).toLowerCase()}, también sus fotos si las tiene.`
+                : `Se borrará solo la hoja del ${kind === 'mes' ? `mes, ${longDate(date).toLowerCase()}` : longDate(date).toLowerCase()}, con sus fotos si las tiene. Los días no se tocan.`}{' '}
+              Podrás deshacerlo justo después.
+            </p>
           </div>
           <footer>
             <button type="button" className="secondary" onClick={() => setDialog(null)}>Cancelar</button>
-            <button type="button" className="primary" onClick={() => void removeDay()}>Borrar día</button>
+            <button type="button" className="primary" onClick={() => void removeDay()}>Borrar {kind === 'dia' ? 'día' : 'hoja'}</button>
           </footer>
         </Modal>
       )}
