@@ -1,14 +1,44 @@
+import { mediumDate, shortDate } from '../domain/dates'
 import type { Ledger, Progress } from '../domain/ledger'
 import { clamp } from '../domain/money'
+import type { GoalForecast } from '../domain/projection'
+import type { ISODate } from '../domain/types'
 import { percent, usd } from '../lib/format'
 
-/** The whole journey drawn to scale: how far the balance is between start and goal. */
-export function CapitalRail({ ledger, progress }: { ledger: Ledger; progress: Progress }) {
+/** The year gets its own line on phones, where the milestones sit close together. */
+function MilestoneDate({ date }: { date: ISODate }) {
+  return (
+    <span className="mt-0.5 block text-xs sm:text-[13px]">
+      <span className="hidden sm:inline">{mediumDate(date)}</span>
+      <span className="sm:hidden">
+        {shortDate(date)}
+        <span className="block">{date.slice(0, 4)}</span>
+      </span>
+    </span>
+  )
+}
+
+/**
+ * The whole journey drawn to scale: how far the balance is between start and goal, with the
+ * day each milestone was reached or, for the ones ahead, the day it would be.
+ */
+export function CapitalRail({
+  ledger,
+  progress,
+  forecast,
+}: {
+  ledger: Ledger
+  progress: Progress
+  forecast: GoalForecast
+}) {
   const { settings, balance } = ledger
   const from = Math.min(settings.levels[0]!.threshold, ledger.startingBalance)
   const to = settings.finalGoal
   const at = (amount: number) => clamp(((amount - from) / (to - from)) * 100, 0, 100)
   const position = at(balance)
+  const estimates = new Map(forecast.goals.map((goal) => [goal.amount, goal.atPace]))
+  const hasEstimate = forecast.goals.some((goal) => goal.atPace)
+  const hasDates = hasEstimate || progress.milestones.some((item) => item.reachedOn)
   return (
     <div>
       <div
@@ -37,20 +67,21 @@ export function CapitalRail({ ledger, progress }: { ledger: Ledger; progress: Pr
           style={{ left: `clamp(8px, ${position}%, calc(100% - 8px))` }}
         />
       </div>
-      <ol className="relative h-11 text-sm">
-        {progress.milestones.map(({ amount, level, reached }, index) => {
+      <ol className={`relative text-[13px] sm:text-sm ${hasDates ? 'h-[84px] sm:h-16' : 'h-11'}`}>
+        {progress.milestones.map(({ amount, level, reached, reachedOn }, index) => {
+          const date = reachedOn ?? estimates.get(amount)
           const last = index === progress.milestones.length - 1
           return (
             <li
               key={amount}
-              className={`absolute top-0 whitespace-nowrap ${index === 0 ? 'text-left' : last ? '-translate-x-full text-right' : '-translate-x-1/2 text-center'} ${reached ? 'text-ink' : 'text-faint'}`}
+              className={`absolute top-0 whitespace-nowrap ${index === 0 ? 'text-left' : last ? '-translate-x-full text-right' : '-translate-x-1/2 text-center'} ${reached ? 'text-ink' : 'text-muted'}`}
               style={{ left: `${at(amount)}%` }}
             >
               <span className="block font-medium tabular-nums">
                 <span className="sm:hidden">${amount / 1000}K</span>
                 <span className="hidden sm:inline">{usd(amount)}</span>
               </span>
-              <span className="block text-[13px] text-faint">
+              <span className="block text-xs text-faint sm:text-[13px]">
                 {level ? (
                   <>
                     <span className="hidden sm:inline">Level </span>
@@ -61,10 +92,16 @@ export function CapitalRail({ ledger, progress }: { ledger: Ledger; progress: Pr
                   'Goal'
                 )}
               </span>
+              {date && <MilestoneDate date={date} />}
             </li>
           )
         })}
       </ol>
+      {hasEstimate && (
+        <p className="mt-3 text-sm text-faint">
+          Dates ahead are estimates if your results so far continue, not guaranteed.
+        </p>
+      )}
     </div>
   )
 }

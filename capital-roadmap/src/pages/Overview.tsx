@@ -215,7 +215,11 @@ export function Overview() {
         </div>
 
         <div className="mt-7">
-          <CapitalRail ledger={ledger} progress={progress} />
+          <CapitalRail
+            ledger={ledger}
+            progress={progress}
+            forecast={forecastGoals(ledger, session, today)}
+          />
         </div>
       </section>
 
