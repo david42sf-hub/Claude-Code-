@@ -112,7 +112,7 @@ export function PlanForm({ onDone }: { onDone?: () => void }) {
             onChange={(reinvestPct) => set({ levels: withReinvestPct(draft.levels, reinvestPct) })}
             hint={shared === null ? 'Different in each level' : 'Sets every level at once'}
           />
-          <NumberField label="Daily loss multiplier" suffix="×" {...field('lossMultiplier')} />
+          <NumberField label="Max loss, in gross profits" suffix="×" {...field('maxLossTargets')} hint="1 is one day's target" />
           <NumberField label="Trading days a week" suffix="days" {...field('tradingDaysPerWeek')} />
           {!onDone && (
             <>
@@ -219,8 +219,7 @@ export function PlanForm({ onDone }: { onDone?: () => void }) {
         <p className="mt-4 text-sm text-faint">
           Percentages beside amounts are of each level's threshold. Saving recalculates targets, levels and limits for all recorded days. Recorded results and
           withdrawals never change.
-          {' '}The max loss is the reinvestment times the multiplier, so reinvesting more raises it too
-          {draft.levels.some((level) => level.reinvestPct === 0) && ', and reinvesting 0% makes it $0'}.
+          {' '}The max loss is {draft.maxLossTargets === 1 ? 'one gross profit' : 'the gross profit times that number'}, however much you reinvest.
         </p>
         <PlanPreview
           current={workspace}

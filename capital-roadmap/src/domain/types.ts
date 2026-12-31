@@ -40,8 +40,8 @@ export interface Settings {
   /** The plan that results are measured against; null counts it from the first day. */
   planStart: PlanStart | null
   profitPerTradePerMini: number
-  /** Maximum daily loss = daily reinvestment target × this. */
-  lossMultiplier: number
+  /** Maximum daily loss = gross profit target × this, whatever the level reinvests. */
+  maxLossTargets: number
   tradingDaysPerWeek: number
   tradingDaysPerMonth: number
   tradingDaysPerYear: number

@@ -91,8 +91,12 @@ export function RiskPanel({
           } />
         <Row label="Loss counted against the limit" value={<Amount pct={shareOf(risk.loss, capital)}>{usd(risk.loss)}</Amount>} />
         <Row
-          label={`Reinvestment target × ${multiplier}`}
-          value={`${usd(targets.reinvestment)} × ${multiplier} = ${usd(targets.maxLoss)}`}
+          label={multiplier === 1 ? 'Limit, one gross profit' : `Gross profit target × ${multiplier}`}
+          value={
+            multiplier === 1
+              ? usd(targets.maxLoss)
+              : `${usd(targets.grossProfit)} × ${multiplier} = ${usd(targets.maxLoss)}`
+          }
         />
       </dl>
       {showMethod && (

@@ -70,7 +70,7 @@ export function Daily() {
               } />
           </dl>
         </Card>
-        <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} capital={opening} showMethod />
+        <RiskPanel session={session} multiplier={ledger.settings.maxLossTargets} capital={opening} showMethod />
       </div>
 
       <DayPlanCard />

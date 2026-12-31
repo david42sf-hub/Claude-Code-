@@ -14,7 +14,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startingBalance: 20_000,
   planStart: null,
   profitPerTradePerMini: 400,
-  lossMultiplier: 2,
+  maxLossTargets: 1,
   tradingDaysPerWeek: 5,
   tradingDaysPerMonth: 20,
   tradingDaysPerYear: 242,

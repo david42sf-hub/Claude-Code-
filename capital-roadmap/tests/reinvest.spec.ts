@@ -15,13 +15,31 @@ const shares = (...values: number[]) => ({
 
 describe('reinvested share of each level', () => {
   const settings = shares(80, 50, 25, 0)
-  it('splits the target of each level and moves its loss limit', () => {
+  it('splits the target of each level and keeps the loss limit at one gross profit', () => {
     expect(settings.levels.map((level) => targetsFor(level, settings))).toEqual([
-      { grossProfit: 1_200, withdrawal: 240, reinvestment: 960, maxLoss: 1_920 },
+      { grossProfit: 1_200, withdrawal: 240, reinvestment: 960, maxLoss: 1_200 },
       { grossProfit: 1_600, withdrawal: 800, reinvestment: 800, maxLoss: 1_600 },
-      { grossProfit: 2_000, withdrawal: 1_500, reinvestment: 500, maxLoss: 1_000 },
-      { grossProfit: 4_000, withdrawal: 4_000, reinvestment: 0, maxLoss: 0 },
+      { grossProfit: 2_000, withdrawal: 1_500, reinvestment: 500, maxLoss: 2_000 },
+      { grossProfit: 4_000, withdrawal: 4_000, reinvestment: 0, maxLoss: 4_000 },
     ])
+  })
+  it('keeps one gross profit of loss limit at 100% and 0% reinvested', () => {
+    for (const pct of [100, 0])
+      expect(targetsFor({ ...settings.levels[0]!, reinvestPct: pct }, settings).maxLoss).toBe(1_200)
+  })
+  it('carries the loss limit of older data over', () => {
+    const base = emptyWorkspace()
+    const { maxLossTargets: _, ...rest } = base.settings
+    const limit = (older: object) => {
+      const parsed = parseWorkspace({ ...base, settings: { ...rest, ...older } })
+      return parsed.ok ? parsed.value.settings.maxLossTargets : null
+    }
+    expect(limit({ lossMultiplier: 2, withdrawalPct: 50 })).toBe(1)
+    expect(limit({ lossMultiplier: 2, withdrawalPct: 40 })).toBe(1.2)
+    // Saved with a share per level: the multiple of two that meant one gross profit.
+    expect(limit({ lossMultiplier: 2 })).toBe(1)
+    expect(limit({ lossMultiplier: 2, withdrawalPct: 100 })).toBe(1)
+    expect(limit({})).toBeNull()
   })
   it('is used by the plan and the projection as the account moves up', () => {
     const base = emptyWorkspace()
@@ -36,8 +54,8 @@ describe('reinvested share of each level', () => {
   it('continues at the share really withdrawn, with the loss limits of the plan', () => {
     const run = (withdrawnPct: number | null) =>
       simulate({ settings, startBalance: 20_000, days: 1, withdrawnPct, scenario: { winRate: 0, winPct: 100, lossPct: 100 } })
-    expect(run(10).final.balance).toBe(18_080)
-    expect(run(null).final.balance).toBe(18_080)
+    expect(run(10).final.balance).toBe(18_800)
+    expect(run(null).final.balance).toBe(18_800)
     expect(simulate({ settings, startBalance: 20_000, days: 1, withdrawnPct: 10 }).final.withdrawals).toBe(120)
     const lost = buildLedger(withRecords(record('2026-03-02', -500)))
     expect(forecastGoals(lost, currentSession(lost, '2026-03-02'), '2026-03-02').pace!.withdrawnPct).toBeNull()

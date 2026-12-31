@@ -1,7 +1,7 @@
 import { cents } from './money'
 import type { DayTargets, ISODate, LevelConfig, LevelOverride, Settings, Workspace } from './types'
 
-type TargetInputs = Pick<Settings, 'profitPerTradePerMini' | 'lossMultiplier'>
+type TargetInputs = Pick<Settings, 'profitPerTradePerMini' | 'maxLossTargets'>
 
 /** A micro contract is a tenth of a mini. */
 export const MICRO = 0.1
@@ -30,7 +30,7 @@ export function targetsFor(level: LevelConfig, settings: TargetInputs): DayTarge
     grossProfit,
     withdrawal,
     reinvestment,
-    maxLoss: cents(reinvestment * settings.lossMultiplier),
+    maxLoss: cents(grossProfit * settings.maxLossTargets),
   }
 }
 

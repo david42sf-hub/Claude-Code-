@@ -422,7 +422,7 @@ export function buildReport(
               ['Profit per trade, per mini', usd(settings.profitPerTradePerMini)],
               ['Profit per trade, per micro', usd(cents(settings.profitPerTradePerMini * MICRO))],
               ['Withdrawal', withdrawnText(settings.levels)],
-              ['Maximum daily loss', `Reinvestment target x ${settings.lossMultiplier}`],
+              ['Maximum daily loss', settings.maxLossTargets === 1 ? 'One gross profit target' : `Gross profit target x ${settings.maxLossTargets}`],
               [
                 'Trading days a week / month / year',
                 `${settings.tradingDaysPerWeek} / ${settings.tradingDaysPerMonth} / ${settings.tradingDaysPerYear}`,

@@ -74,7 +74,7 @@ export function validateSettings(settings: Settings): SettingsErrors {
     errors.planStart = 'Enter a valid date and balance.'
   positive('startingBalance')
   positive('profitPerTradePerMini')
-  positive('lossMultiplier')
+  positive('maxLossTargets')
   wholeWithin('tradingDaysPerWeek', 7)
   wholeWithin('tradingDaysPerMonth', 31)
   wholeWithin('tradingDaysPerYear', 366)
@@ -99,6 +99,16 @@ export function validateSettings(settings: Settings): SettingsErrors {
   for (const [key, message] of Object.entries(validateCompound(settings.compound)))
     errors[`compound.${key}`] = message
   return errors
+}
+
+/**
+ * The limit used to be a multiple of the reinvestment. The same limit, as a multiple of the gross
+ * profit, comes from the share that was reinvested: half of it unless the data says otherwise.
+ */
+function olderMaxLoss({ lossMultiplier, withdrawalPct }: Record<string, unknown>): number | undefined {
+  if (typeof lossMultiplier !== 'number') return undefined
+  const reinvested = typeof withdrawalPct === 'number' && withdrawalPct < 100 ? 100 - withdrawalPct : 50
+  return Number(((lossMultiplier * reinvested) / 100).toFixed(6))
 }
 
 function parseSettings(input: unknown, errors: string[]): Settings | null {
@@ -130,7 +140,7 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
       ? { date: input.planStart.date as ISODate, balance: input.planStart.balance as number }
       : ((input.planStart ?? null) as null),
     profitPerTradePerMini: input.profitPerTradePerMini as number,
-    lossMultiplier: input.lossMultiplier as number,
+    maxLossTargets: (input.maxLossTargets ?? olderMaxLoss(input)) as number,
     tradingDaysPerWeek: input.tradingDaysPerWeek as number,
     tradingDaysPerMonth: input.tradingDaysPerMonth as number,
     tradingDaysPerYear: input.tradingDaysPerYear as number,

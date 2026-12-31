@@ -419,7 +419,7 @@ export function Overview() {
             <Row label="Size per trade" value={sizeOf(level)} />
           </dl>
         </Card>
-        <RiskPanel session={session} multiplier={ledger.settings.lossMultiplier} capital={opening} />
+        <RiskPanel session={session} multiplier={ledger.settings.maxLossTargets} capital={opening} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
