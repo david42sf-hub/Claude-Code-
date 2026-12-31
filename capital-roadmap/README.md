@@ -36,7 +36,8 @@ npm test           # formulas, levels, aggregation, CSV, backup, storage
 - **Changing settings** recalculates targets, levels and limits for all recorded days. Recorded results and withdrawals stay as entered.
 - **Projections** are theoretical. Losing days are spread evenly instead of drawn at random, so the same inputs always give the same result.
 - **Goal dates** continue your recorded win rate, average win and loss (as % of target and limit) and actual withdrawal share. Dates follow the calendar of the day by day plan, or your real frequency if it is lower after four weeks. Under 20 recorded days they are marked as an early estimate.
-- **Compound** is a fixed theoretical table for 2027: $20,000 growing 2% every trading day, 95% reinvested and 5% cashed out. It is separate from the account and its levels. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
+- **Start date** (optional, Settings) is where the plan begins. Earlier results stay saved but are not counted, and until the first trading day arrives the app shows that day's target.
+- **Compound** is a theoretical table for 2027, separate from the account and its levels. Capital, daily gain, reinvested share and start date can be edited; the original is $20,000 growing 2% a day with 95% reinvested. Its daily target is shown beside the account's own, for reference only. The rule lives in `src/domain/compound.ts` and is tested against the original table in `tests/fixtures/`.
 
 ## Data
 

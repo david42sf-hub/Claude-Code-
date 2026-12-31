@@ -1,4 +1,4 @@
-import { COMPOUND_2027 } from './compound'
+import { COMPOUND_2027, compoundDays, compoundPlan } from './compound'
 import { addDays, endOfMonth, weekday } from './dates'
 import { levelForSession, type Ledger, type LedgerDay } from './ledger'
 import { levelForCapital, overrideOn, targetsFor } from './levels'
@@ -26,6 +26,9 @@ export function planToday(settings: Settings, calendarDay: ISODate): ISODate {
   return first > calendarDay ? first : calendarDay
 }
 
+export const compoundTargets = (settings: Settings): Map<ISODate, number> =>
+  new Map(compoundDays(compoundPlan(settings.compound)).map((row) => [row.date, cents(row.earnings)]))
+
 export interface PlanDay {
   date: ISODate
   level: LevelConfig
@@ -38,6 +41,8 @@ export interface PlanDay {
   /** The recorded result, when there is one. */
   day: LedgerDay | null
   isAhead: boolean
+  /** What the compound table earns that day; null on days it does not cover. A reference only. */
+  compound: number | null
 }
 
 /** About a year, for plans that never reach the goal. */
@@ -51,13 +56,15 @@ const MAX_DAYS_AHEAD = 260
 export function planByDay(ledger: Ledger, today: ISODate): PlanDay[] {
   const { settings, overrides, days } = ledger
   const { tradingDaysPerWeek } = settings
+  const compound = compoundTargets(settings)
   const plan: PlanDay[] = []
-  const add = (entry: Omit<PlanDay, 'isNewLevel' | 'targets'>) => {
+  const add = (entry: Omit<PlanDay, 'isNewLevel' | 'targets' | 'compound'>) => {
     const previous = plan.at(-1)
     plan.push({
       ...entry,
       isNewLevel: !!previous && previous.level.id !== entry.level.id,
       targets: targetsFor(entry.level, settings),
+      compound: compound.get(entry.date) ?? null,
     })
   }
 

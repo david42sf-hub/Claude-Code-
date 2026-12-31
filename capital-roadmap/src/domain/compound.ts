@@ -1,16 +1,10 @@
 import { addDays, endOfWeek, startOfMonth, weekday } from './dates'
 import { cents, sum } from './money'
-import type { ISODate } from './types'
+import type { CompoundSettings, ISODate } from './types'
 
-export interface CompoundPlan {
-  startBalance: number
-  startDate: ISODate
+export interface CompoundPlan extends CompoundSettings {
   /** Last calendar day covered. */
   endDate: ISODate
-  /** Return of every trading day, as % of the balance. */
-  dailyPct: number
-  /** Share of each day's earnings kept in the account; the rest is cashed out. */
-  reinvestPct: number
   /** Weekdays without trading. */
   holidays: { date: ISODate; name: string }[]
 }
@@ -23,6 +17,7 @@ export const COMPOUND_2027: CompoundPlan = {
   dailyPct: 2,
   reinvestPct: 95,
   holidays: [
+    { date: '2027-01-01', name: "New Year's Day" },
     { date: '2027-01-18', name: 'Martin Luther King Jr. Day' },
     { date: '2027-02-15', name: 'Presidents Day' },
     { date: '2027-05-31', name: 'Memorial Day' },
@@ -33,9 +28,12 @@ export const COMPOUND_2027: CompoundPlan = {
     { date: '2027-11-11', name: 'Veterans Day' },
     { date: '2027-11-25', name: 'Thanksgiving' },
     { date: '2027-12-24', name: 'Christmas' },
-    { date: '2027-12-31', name: "New Year's Day" },
+    { date: '2027-12-31', name: "New Year's Day, observed" },
   ],
 }
+
+/** The trader's own numbers on the 2027 calendar. */
+export const compoundPlan = (settings: CompoundSettings): CompoundPlan => ({ ...COMPOUND_2027, ...settings })
 
 export interface CompoundRow {
   /** The day itself, or the first day of the month, or the last day of the week. */
@@ -51,13 +49,13 @@ export interface CompoundRow {
   balance: number
 }
 
-/** One row per trading day. The start date only sets the capital; trading begins the day after. */
+/** One row per trading day, from the start date on. */
 export function compoundDays(plan: CompoundPlan): CompoundRow[] {
   const closed = new Set(plan.holidays.map((holiday) => holiday.date))
   const rows: CompoundRow[] = []
   // Same rounding as the source table: everything is carried exact except the cash paid out.
   let balance = plan.startBalance
-  for (let date = addDays(plan.startDate, 1); date <= plan.endDate; date = addDays(date, 1)) {
+  for (let date = plan.startDate; date <= plan.endDate; date = addDays(date, 1)) {
     if (weekday(date) % 6 === 0 || closed.has(date)) continue
     const earnings = (balance * plan.dailyPct) / 100
     const reinvested = (earnings * plan.reinvestPct) / 100

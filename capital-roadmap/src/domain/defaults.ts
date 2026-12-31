@@ -1,4 +1,12 @@
-import type { Settings, Workspace } from './types'
+import { COMPOUND_2027 } from './compound'
+import type { CompoundSettings, Settings, Workspace } from './types'
+
+export const DEFAULT_COMPOUND: CompoundSettings = {
+  startBalance: COMPOUND_2027.startBalance,
+  startDate: COMPOUND_2027.startDate,
+  dailyPct: COMPOUND_2027.dailyPct,
+  reinvestPct: COMPOUND_2027.reinvestPct,
+}
 
 export const DEFAULT_SETTINGS: Settings = {
   startDate: null,
@@ -16,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { id: 4, threshold: 50_000, tradesPerDay: 5, minis: 2 },
   ],
   finalGoal: 80_000,
+  compound: DEFAULT_COMPOUND,
 }
 
 export function emptyWorkspace(): Workspace {

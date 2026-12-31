@@ -9,6 +9,17 @@ export interface LevelConfig {
   minis: number
 }
 
+/** What the trader can change in the compound table. */
+export interface CompoundSettings {
+  startBalance: number
+  /** The table's first trading day is this date, or the next open one. */
+  startDate: ISODate
+  /** Return of every trading day, as % of the balance. */
+  dailyPct: number
+  /** Share of each day's earnings kept in the account; the rest is cashed out. */
+  reinvestPct: number
+}
+
 export interface Settings {
   /** Results and adjustments before this date are kept but not counted; null counts everything. */
   startDate: ISODate | null
@@ -25,6 +36,8 @@ export interface Settings {
   levels: LevelConfig[]
   /** Final milestone. Has no level of its own: the last level stays in force. */
   finalGoal: number
+  /** A reference only: it never changes targets, levels or limits. */
+  compound: CompoundSettings
 }
 
 /**

@@ -86,6 +86,15 @@ export function DayPlanCard() {
             ),
           },
           {
+            header: 'Compound',
+            cell: ({ compound }) =>
+              compound === null ? (
+                '—'
+              ) : (
+                <Amount below pct={percent(ledger.settings.compound.dailyPct)}>{usd(compound)}</Amount>
+              ),
+          },
+          {
             header: 'Level',
             cell: ({ level, isNewLevel }) => (
               <Amount below pct={`${plural(level.tradesPerDay, 'trade')} × ${plural(level.minis, 'mini')}`}>
@@ -112,7 +121,8 @@ export function DayPlanCard() {
       />
       <p className="mt-4 text-sm text-faint">
         Target and max loss percentages compare with the balance each day opens with; the balance,
-        with your starting capital. The list updates with every result you record: if you earn less
+        with your starting capital. Compound is what your compound table earns that day, only for
+        reference. The list updates with every result you record: if you earn less
         than the target, the next level starts later. Theoretical, not guaranteed. Weekends and the
         holidays of the Compound section are skipped.
       </p>

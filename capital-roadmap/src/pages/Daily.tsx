@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CompoundRow } from '../components/CompoundRow'
 import { DayPlanCard } from '../components/DayPlan'
 import { DayTable } from '../components/DayTable'
 import { RiskPanel } from '../components/RiskPanel'
@@ -58,6 +59,7 @@ export function Daily() {
                 )
               }
             />
+            <CompoundRow date={today} />
             <Row label="Opening balance" value={usd(opening)} />
             <Row label="Closing balance" value={
                 day ? (

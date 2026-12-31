@@ -64,7 +64,7 @@ function TradingSystem() {
   }
   const setLevel = (index: number, patch: Partial<LevelConfig>) =>
     set({ levels: draft.levels.map((level, i) => (i === index ? { ...level, ...patch } : level)) })
-  const field = (key: Exclude<keyof Settings, 'levels' | 'startDate'>) => ({
+  const field = (key: Exclude<keyof Settings, 'levels' | 'startDate' | 'compound'>) => ({
     value: draft[key],
     onChange: (value: number) => set({ [key]: value }),
     error: errors[key],
@@ -174,7 +174,7 @@ function TradingSystem() {
           <Button disabled={!dirty} onClick={() => setDraft(workspace.settings)}>
             Discard changes
           </Button>
-          <Button variant="ghost" onClick={() => set({ ...structuredClone(DEFAULT_SETTINGS), startDate: draft.startDate })}>
+          <Button variant="ghost" onClick={() => set({ ...structuredClone(DEFAULT_SETTINGS), startDate: draft.startDate, compound: draft.compound })}>
             <RotateCcw size={15} aria-hidden /> Load defaults
           </Button>
           <span role="status" className="text-sm text-up">

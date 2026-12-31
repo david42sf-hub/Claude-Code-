@@ -1,7 +1,10 @@
+import { COMPOUND_2027 } from './compound'
 import { isISODate } from './dates'
+import { DEFAULT_COMPOUND } from './defaults'
 import { cents } from './money'
 import type {
   BalanceAdjustment,
+  CompoundSettings,
   DailyRecord,
   ISODate,
   LevelConfig,
@@ -22,6 +25,23 @@ const isAmount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_AMOUNT
 
 export type SettingsErrors = Record<string, string>
+
+/** More than this a day outgrows any real account within the year. */
+const MAX_COMPOUND_PCT = 10
+
+export function validateCompound(compound: CompoundSettings): SettingsErrors {
+  const errors: SettingsErrors = {}
+  const { startBalance, startDate, dailyPct, reinvestPct } = compound
+  if (!isAmount(startBalance) || startBalance <= 0) errors.startBalance = 'Enter an amount above zero.'
+  if (!isAmount(dailyPct) || dailyPct <= 0 || dailyPct > MAX_COMPOUND_PCT)
+    errors.dailyPct = `Enter a percentage above 0, up to ${MAX_COMPOUND_PCT}.`
+  if (!isAmount(reinvestPct) || reinvestPct < 0 || reinvestPct > 100)
+    errors.reinvestPct = 'Enter a percentage from 0 to 100.'
+  // Market holidays are only known for this year, and the last days of it are closed.
+  if (!isISODate(startDate) || startDate < COMPOUND_2027.startDate || startDate > '2027-12-30')
+    errors.startDate = 'Enter a date from Jan 1 to Dec 30, 2027.'
+  return errors
+}
 
 /** Field name → message. Level fields use `levels.<index>.<field>`. */
 export function validateSettings(settings: Settings): SettingsErrors {
@@ -59,6 +79,8 @@ export function validateSettings(settings: Settings): SettingsErrors {
   const last = settings.levels.at(-1)
   if (!isAmount(settings.finalGoal) || (last && settings.finalGoal <= last.threshold))
     errors.finalGoal = `Must be above the last level's threshold.`
+  for (const [key, message] of Object.entries(validateCompound(settings.compound)))
+    errors[`compound.${key}`] = message
   return errors
 }
 
@@ -76,6 +98,8 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
       minis: level.minis as number,
     }
   })
+  // Data saved before the compound table could be edited uses the original one.
+  const compound = input.compound === undefined ? DEFAULT_COMPOUND : isObject(input.compound) ? input.compound : {}
   const settings: Settings = {
     // Data saved before this field existed has no start date.
     startDate: (input.startDate ?? null) as ISODate | null,
@@ -88,6 +112,12 @@ function parseSettings(input: unknown, errors: string[]): Settings | null {
     tradingDaysPerYear: input.tradingDaysPerYear as number,
     levels,
     finalGoal: input.finalGoal as number,
+    compound: {
+      startBalance: compound.startBalance as number,
+      startDate: compound.startDate as ISODate,
+      dailyPct: compound.dailyPct as number,
+      reinvestPct: compound.reinvestPct as number,
+    },
   }
   const problems = Object.entries(validateSettings(settings))
   errors.push(...problems.map(([field, message]) => `Settings, ${field}: ${message}`))

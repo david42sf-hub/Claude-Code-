@@ -4,6 +4,7 @@ import { COLORS, TrendChart } from '../components/charts/charts'
 import { CapitalRail } from '../components/CapitalRail'
 import { useRecordDialog } from '../components/RecordDialog'
 import { RiskPanel } from '../components/RiskPanel'
+import { CompoundRow } from '../components/CompoundRow'
 import { StartCard } from '../components/StartCard'
 import { TargetLine } from '../components/TargetCard'
 import { Amount, Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
@@ -173,7 +174,7 @@ function NextSession() {
   const { ledger, session, today, calendarDay } = useAccount()
   const next = planByDay(ledger, today).find((item) => item.isAhead)
   if (!next) return null
-  const { targets, level, opening, date } = next
+  const { targets, level, opening, date, compound } = next
   const isToday = date === calendarDay
   const notStarted = calendarDay < today && ledger.days.length === 0
   return (
@@ -187,9 +188,15 @@ function NextSession() {
           See every day
         </a>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-5">
         <Stat size="lg" label="Target" value={usd(targets.grossProfit)} tone="up" hint={`${shareOf(targets.grossProfit, opening)} of the balance`} />
         <Stat size="lg" label="Max loss" value={usd(-targets.maxLoss)} tone="down" hint={`${shareOf(targets.maxLoss, opening)} of the balance`} />
+        <Stat
+          size="lg"
+          label="Compound target"
+          value={compound === null ? '—' : usd(compound)}
+          hint={compound === null ? 'No compound that day' : `${percent(ledger.settings.compound.dailyPct)}, for reference`}
+        />
         <Stat size="lg" label="Withdraw if met" value={usd(targets.withdrawal)} hint={`${shareOf(targets.withdrawal, targets.grossProfit)} of the target`} />
         <Stat size="lg" label="Trades" value={level.tradesPerDay} hint={`${plural(level.minis, 'mini')} each, Level ${level.id}`} />
       </dl>
@@ -352,6 +359,7 @@ export function Overview() {
           />
           <dl className="mt-5 border-t pt-1">
             <Row label="Daily gross profit target" value={<Amount pct={shareOf(targets.grossProfit, opening)}>{usd(targets.grossProfit)}</Amount>} />
+            <CompoundRow date={today} />
             <Row label="Withdrawal target" value={<Amount pct={shareOf(targets.withdrawal, opening)}>{usd(targets.withdrawal)}</Amount>} />
             <Row label="Reinvestment target" value={<Amount pct={shareOf(targets.reinvestment, opening)}>{usd(targets.reinvestment)}</Amount>} />
             <Row label="Maximum trades today" value={level.tradesPerDay} />

@@ -1,109 +1,126 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { CompoundForm } from '../components/CompoundForm'
 import { ChartCard } from '../components/charts/ChartCard'
 import { COLORS, TrendChart } from '../components/charts/charts'
 import { Amount, Card, DataTable, PageHeader, ProjectionBadge, Stat, type Column } from '../components/ui'
 import {
-  COMPOUND_2027,
   compoundDays,
+  compoundPlan,
   compoundTotals,
   groupCompound,
   type CompoundRow,
 } from '../domain/compound'
-import { longDate, mediumDate, monthName, shortDate, startOfMonth } from '../domain/dates'
+import { addDays, longDate, mediumDate, monthName, shortDate, startOfMonth } from '../domain/dates'
 import { cents } from '../domain/money'
+import type { CompoundSettings } from '../domain/types'
 import { changeOf, percent, plural, shareOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
-const PLAN = COMPOUND_2027
-const DAYS = compoundDays(PLAN)
-const TOTALS = compoundTotals(DAYS)
-const VIEWS = {
-  day: { label: 'Daily', rows: DAYS },
-  week: { label: 'Weekly', rows: groupCompound(DAYS, 'week') },
-  month: { label: 'Monthly', rows: groupCompound(DAYS, 'month') },
-}
-type View = keyof typeof VIEWS
-const MONTHS = VIEWS.month.rows.map((row) => row.date)
-const grown = (balance: number) => changeOf(balance - PLAN.startBalance, PLAN.startBalance)
-const CHART_ROWS = [
-  { x: PLAN.startDate, balance: PLAN.startBalance },
-  ...DAYS.map((row) => ({ x: row.date, balance: row.balance })),
-].map((row) => ({ ...row, balancePct: grown(row.balance) }))
-
+type View = 'day' | 'week' | 'month'
 const money = (value: number) => usd(cents(value))
-/** Share of the balance the day, week or month opened with. */
-const ofOpening = (row: CompoundRow, value: number) => (
-  <Amount below pct={shareOf(value, row.balance - row.reinvested, 2)}>
-    {money(value)}
-  </Amount>
-)
-const amounts: Column<CompoundRow>[] = [
-  { header: 'Earnings', cell: (row) => ofOpening(row, row.earnings) },
-  { header: `Reinvested (${PLAN.reinvestPct}%)`, cell: (row) => ofOpening(row, row.reinvested) },
-  { header: 'Cash out', cell: (row) => ofOpening(row, row.cashOut) },
-  {
-    header: 'Total reinvested',
-    cell: (row) => (
-      <Amount below pct={shareOf(row.accumulated, PLAN.startBalance)}>
-        {money(row.accumulated)}
-      </Amount>
-    ),
-  },
-  { header: 'Balance', cell: (row) => (
-      <Amount below pct={grown(row.balance)}>
-        <span className="font-medium">{money(row.balance)}</span>
-      </Amount>
-    ),
-  },
-]
-const columns: Record<View, Column<CompoundRow>[]> = {
-  day: [
-    { header: 'Date', cell: (row) => mediumDate(row.date) },
-    { header: 'Day', cell: (row) => row.day },
-    ...amounts,
-  ],
-  week: [{ header: 'Week ending', cell: (row) => mediumDate(row.date) }, ...amounts],
-  month: [{ header: 'Month', cell: (row) => monthName(row.date) }, ...amounts],
+
+/** Everything the page shows, from the trader's own numbers. */
+function calculate(settings: CompoundSettings) {
+  const plan = compoundPlan(settings)
+  const days = compoundDays(plan)
+  const grown = (balance: number) => changeOf(balance - plan.startBalance, plan.startBalance)
+  /** Share of the balance the day, week or month opened with. */
+  const ofOpening = (row: CompoundRow, value: number) => (
+    <Amount below pct={shareOf(value, row.balance - row.reinvested, 2)}>
+      {money(value)}
+    </Amount>
+  )
+  const amounts: Column<CompoundRow>[] = [
+    { header: 'Earnings', cell: (row) => ofOpening(row, row.earnings) },
+    { header: `Reinvested (${percent(plan.reinvestPct)})`, cell: (row) => ofOpening(row, row.reinvested) },
+    { header: 'Cash out', cell: (row) => ofOpening(row, row.cashOut) },
+    {
+      header: 'Total reinvested',
+      cell: (row) => (
+        <Amount below pct={shareOf(row.accumulated, plan.startBalance)}>
+          {money(row.accumulated)}
+        </Amount>
+      ),
+    },
+    {
+      header: 'Balance',
+      cell: (row) => (
+        <Amount below pct={grown(row.balance)}>
+          <span className="font-medium">{money(row.balance)}</span>
+        </Amount>
+      ),
+    },
+  ]
+  const views: Record<View, { label: string; rows: CompoundRow[]; columns: Column<CompoundRow>[] }> = {
+    day: {
+      label: 'Daily',
+      rows: days,
+      columns: [
+        { header: 'Date', cell: (row) => mediumDate(row.date) },
+        { header: 'Day', cell: (row) => row.day },
+        ...amounts,
+      ],
+    },
+    week: {
+      label: 'Weekly',
+      rows: groupCompound(days, 'week'),
+      columns: [{ header: 'Week ending', cell: (row) => mediumDate(row.date) }, ...amounts],
+    },
+    month: {
+      label: 'Monthly',
+      rows: groupCompound(days, 'month'),
+      columns: [{ header: 'Month', cell: (row) => monthName(row.date) }, ...amounts],
+    },
+  }
+  // The opening point sits before the first trading day.
+  const opening = days[0]!.date > plan.startDate ? plan.startDate : addDays(plan.startDate, -1)
+  const chart = [
+    { x: opening, balance: plan.startBalance },
+    ...days.map((row) => ({ x: row.date, balance: row.balance })),
+  ].map((row) => ({ ...row, balancePct: grown(row.balance) }))
+  return { plan, days, grown, views, chart, totals: compoundTotals(days), months: views.month.rows.map((row) => row.date) }
 }
 
 export function Compound() {
   const { workspace, today } = useAccount()
-  const { levels, finalGoal } = workspace.settings
+  const { levels, finalGoal, compound } = workspace.settings
+  const { plan, days, grown, views, chart, totals, months } = useMemo(() => calculate(compound), [compound])
   const [view, setView] = useState<View>('day')
-  const [month, setMonth] = useState(() =>
-    MONTHS.includes(startOfMonth(today)) ? startOfMonth(today) : MONTHS[0]!,
-  )
-  const all = VIEWS[view].rows
+  const [chosen, setMonth] = useState(() => startOfMonth(today))
+  const month = chosen === 'all' || months.includes(chosen) ? chosen : months[0]!
+  const all = views[view].rows
   const rows =
     view === 'day' && month !== 'all' ? all.filter((row) => startOfMonth(row.date) === month) : all
   const milestones = [...levels.map((level) => level.threshold), finalGoal].filter(
-    (amount) => amount > PLAN.startBalance,
+    (amount) => amount > plan.startBalance,
   )
 
   return (
     <>
       <PageHeader
         title="Compound"
-        description={`${usd(PLAN.startBalance)} growing ${percent(PLAN.dailyPct)} every trading day of 2027, with ${percent(PLAN.reinvestPct)} reinvested and ${percent(100 - PLAN.reinvestPct)} cashed out. It assumes no losing days and is separate from your account.`}
+        description={`${usd(plan.startBalance)} growing ${percent(plan.dailyPct)} every trading day from ${mediumDate(days[0]!.date)}, with ${percent(plan.reinvestPct)} reinvested and ${percent(100 - plan.reinvestPct)} cashed out. It assumes no losing days and is separate from your account.`}
       >
         <ProjectionBadge />
       </PageHeader>
+
+      <CompoundForm />
 
       <Card projection>
         <dl className="grid gap-x-6 gap-y-6 min-[440px]:grid-cols-2 lg:grid-cols-4">
           <Stat
             size="lg"
             label="Final balance"
-            value={usd(DAYS.at(-1)!.balance)}
-            hint={`${grown(DAYS.at(-1)!.balance)} by ${mediumDate(DAYS.at(-1)!.date)}`}
+            value={usd(days.at(-1)!.balance)}
+            hint={`${grown(days.at(-1)!.balance)} by ${mediumDate(days.at(-1)!.date)}`}
           />
-          <Stat size="lg" label="Total earnings" value={usd(TOTALS.earnings)} hint={`${shareOf(TOTALS.earnings, PLAN.startBalance)} in ${plural(DAYS.length, 'trading day')}`} />
-          <Stat size="lg" label="Total reinvested" value={usd(TOTALS.reinvested)} hint={`${shareOf(TOTALS.reinvested, TOTALS.earnings)} of earnings`} />
-          <Stat size="lg" label="Total cash out" value={usd(TOTALS.cashOut)} hint={`${shareOf(TOTALS.cashOut, TOTALS.earnings)} of earnings`} />
+          <Stat size="lg" label="Total earnings" value={usd(totals.earnings)} hint={`${shareOf(totals.earnings, plan.startBalance)} in ${plural(days.length, 'trading day')}`} />
+          <Stat size="lg" label="Total reinvested" value={usd(totals.reinvested)} hint={`${shareOf(totals.reinvested, totals.earnings)} of earnings`} />
+          <Stat size="lg" label="Total cash out" value={usd(totals.cashOut)} hint={`${shareOf(totals.cashOut, totals.earnings)} of earnings`} />
         </dl>
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t pt-5 lg:grid-cols-4">
           {milestones.map((amount) => {
-            const reached = DAYS.find((row) => row.balance >= amount)
+            const reached = days.find((row) => row.balance >= amount)
             return (
               <Stat
                 key={amount}
@@ -120,7 +137,7 @@ export function Compound() {
         projection
         title="Compound balance"
         subtitle="Closing balance of each trading day"
-        rows={CHART_ROWS}
+        rows={chart}
         rowKey={(row) => row.x}
         columns={[
           { header: 'Date', cell: (row) => mediumDate(row.x) },
@@ -129,7 +146,7 @@ export function Compound() {
       >
         <TrendChart
           label="Line chart of the compound balance through 2027"
-          data={CHART_ROWS}
+          data={chart}
           series={[{ key: 'balance', name: 'Balance', color: COLORS.plan, dashed: true }]}
           formatX={shortDate}
           formatXLong={longDate}
@@ -139,7 +156,7 @@ export function Compound() {
       <Card projection title="Compound table" subtitle="Balance includes everything reinvested so far">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex gap-1" role="group" aria-label="Group by">
-            {(Object.keys(VIEWS) as View[]).map((key) => (
+            {(Object.keys(views) as View[]).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -147,7 +164,7 @@ export function Compound() {
                 onClick={() => setView(key)}
                 className={`h-10 rounded-md border px-3.5 text-sm font-medium transition-colors ${view === key ? 'border-line-strong bg-raised text-ink' : 'border-transparent text-muted hover:text-ink'}`}
               >
-                {VIEWS[key].label}
+                {views[key].label}
               </button>
             ))}
           </div>
@@ -156,7 +173,7 @@ export function Compound() {
               <span className="sr-only">Month</span>
               <select value={month} onChange={(event) => setMonth(event.target.value)} className="control">
                 <option value="all">All year</option>
-                {MONTHS.map((item) => (
+                {months.map((item) => (
                   <option key={item} value={item}>
                     {monthName(item)}
                   </option>
@@ -166,10 +183,10 @@ export function Compound() {
           )}
         </div>
         <DataTable
-          caption={`Compound table, ${VIEWS[view].label.toLowerCase()}`}
+          caption={`Compound table, ${views[view].label.toLowerCase()}`}
           rows={rows}
           rowKey={(row) => row.date}
-          columns={columns[view]}
+          columns={views[view].columns}
           pinLast
         />
         <p className="mt-5 text-sm text-faint">
@@ -178,7 +195,7 @@ export function Compound() {
         </p>
         <p className="mt-2 text-sm text-faint">
           Weekends and these days are skipped:{' '}
-          {PLAN.holidays.map(({ date, name }) => `${name} (${shortDate(date)})`).join(', ')}.
+          {plan.holidays.map(({ date, name }) => `${name} (${shortDate(date)})`).join(', ')}.
         </p>
       </Card>
     </>

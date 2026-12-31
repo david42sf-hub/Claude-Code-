@@ -1,6 +1,6 @@
 import { changeOf, percent, plural, shareOf, signedUsd, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
-import { COMPOUND_2027, compoundDays, compoundTotals, groupCompound, type CompoundRow } from './compound'
+import { compoundDays, compoundPlan, compoundTotals, groupCompound, type CompoundRow } from './compound'
 import { longDate, mediumDate, monthName } from './dates'
 import { planByDay } from './dayPlan'
 import { capitalProgress, currentSession, type Ledger } from './ledger'
@@ -8,7 +8,7 @@ import { targetsFor } from './levels'
 import { cents, percentOf } from './money'
 import { listPeriods, type Period, type PeriodKind } from './periods'
 import { RELIABLE_PACE_DAYS, forecastGoals, simulate } from './projection'
-import type { ISODate, Workspace } from './types'
+import type { ISODate, Workspace, Settings } from './types'
 
 export interface ReportTable {
   title?: string
@@ -180,13 +180,13 @@ export function buildReport(
   const ahead: ReportSection = {
     title: 'Target and max loss, day by day',
     intro:
-      'Trading days ahead, assuming every target is met: theoretical, not guaranteed. Percentages compare with the balance each day opens with; growth, with the starting capital.',
+      'Trading days ahead, assuming every target is met: theoretical, not guaranteed. Percentages compare with the balance each day opens with; growth, with the starting capital. Compound is what the compound table earns that day, for reference.',
     tables: [
       {
-        head: ['Day', 'Level', 'Trades', 'Minis', 'Target', 'Target %', 'Max loss', 'Max loss %', 'Balance if met', 'Growth'],
+        head: ['Day', 'Level', 'Trades', 'Minis', 'Target', 'Target %', 'Max loss', 'Max loss %', 'Compound', 'Balance if met', 'Growth'],
         rows: planByDay(ledger, today)
           .filter((item) => item.isAhead)
-          .map(({ date, level, targets, opening, closing }) => [
+          .map(({ date, level, targets, opening, closing, compound }) => [
             longDate(date),
             String(level.id),
             String(level.tradesPerDay),
@@ -195,6 +195,7 @@ export function buildReport(
             shareOf(targets.grossProfit, opening),
             usd(-targets.maxLoss),
             shareOf(-targets.maxLoss, opening),
+            compound === null ? '—' : usd(compound),
             usd(closing!),
             changeOf(closing! - start, start),
           ]),
@@ -288,13 +289,13 @@ export function buildReport(
           ...changes,
         ],
       },
-      compoundSection(progress.milestones.map((item) => item.amount)),
+      compoundSection(settings, progress.milestones.map((item) => item.amount)),
     ],
   }
 }
 
-function compoundSection(milestones: number[]): ReportSection {
-  const plan = COMPOUND_2027
+function compoundSection(settings: Settings, milestones: number[]): ReportSection {
+  const plan = compoundPlan(settings.compound)
   const days = compoundDays(plan)
   const totals = compoundTotals(days)
   const grown = (balance: number) => changeOf(balance - plan.startBalance, plan.startBalance)
@@ -311,7 +312,7 @@ function compoundSection(milestones: number[]): ReportSection {
   return {
     title: 'Compound',
     newPage: true,
-    intro: `${usd(plan.startBalance)} growing ${percent(plan.dailyPct)} every trading day of 2027, with ${percent(plan.reinvestPct)} reinvested. Theoretical: it assumes no losing days and is separate from your account. Gain % compares with the opening balance of that day, week or month; growth, with the starting capital.`,
+    intro: `${usd(plan.startBalance)} growing ${percent(plan.dailyPct)} every trading day from ${mediumDate(days[0]!.date)} to ${mediumDate(days.at(-1)!.date)}, with ${percent(plan.reinvestPct)} reinvested. Theoretical: it assumes no losing days and is separate from your account. Gain % compares with the opening balance of that day, week or month; growth, with the starting capital.`,
     tables: [
       {
         rows: [

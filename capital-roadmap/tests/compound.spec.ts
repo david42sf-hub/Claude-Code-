@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { COMPOUND_2027, compoundDays, compoundTotals, groupCompound } from '../src/domain/compound'
+import { COMPOUND_2027, compoundDays, compoundPlan, compoundTotals, groupCompound } from '../src/domain/compound'
+import { planByDay, type PlanDay } from '../src/domain/dayPlan'
+import { buildLedger } from '../src/domain/ledger'
 import { cents, parseMoney } from '../src/domain/money'
+import type { CompoundSettings, Workspace } from '../src/domain/types'
+import { parseWorkspace } from '../src/domain/validation'
+import { withRecords } from './helpers'
 /** The table the trader supplied, untouched. */
 import file from './fixtures/compound-2027.csv?raw'
 
@@ -54,5 +59,40 @@ describe('compound plan', () => {
       cashOut: money(total[7]),
     })
     expect(days.at(-1)!.balance).toBe(money(total[8]))
+  })
+})
+
+describe('editable compound', () => {
+  const base = withRecords()
+  const edited = (patch: Partial<CompoundSettings>): Workspace => ({
+    ...base,
+    settings: { ...base.settings, compound: { ...base.settings.compound, ...patch } },
+  })
+  it('recalculates the table from the trader’s numbers', () => {
+    const plan = compoundPlan({ startBalance: 10_000, startDate: '2027-02-15', dailyPct: 1.5, reinvestPct: 50 })
+    // February 15 is a holiday.
+    expect(compoundDays(plan).slice(0, 2)).toMatchObject([
+      { date: '2027-02-16', day: 1, earnings: 150, cashOut: 75, balance: 10_075 },
+      { date: '2027-02-17', day: 2, balance: 10_150.56 },
+    ])
+    expect(compoundDays({ ...plan, startDate: '2027-01-04' })[0]!.date).toBe('2027-01-04')
+  })
+  it('shows its daily target beside the account target without changing it', () => {
+    const original = planByDay(buildLedger(base), '2027-01-04')
+    expect(original.slice(0, 2).map((item) => item.compound)).toEqual([400, 407.6])
+    const other = planByDay(buildLedger(edited({ dailyPct: 3 })), '2027-01-04')
+    expect(other[0]!.compound).toBe(600)
+    const own = (plan: PlanDay[]) => plan.map(({ compound: _, ...rest }) => rest)
+    expect(own(other)).toEqual(own(original))
+    expect(planByDay(buildLedger(base), '2026-12-28')[0]!.compound).toBeNull()
+  })
+  it('keeps the edits, loads data saved without them and rejects bad values', () => {
+    expect(parseWorkspace(edited({ dailyPct: 1 }))).toMatchObject({ value: { settings: { compound: { dailyPct: 1 } } } })
+    const old = structuredClone(base) as unknown as { settings: Record<string, unknown> }
+    delete old.settings.compound
+    expect(parseWorkspace(old)).toMatchObject({ value: { settings: { compound: { dailyPct: 2, startBalance: 20_000 } } } })
+    for (const bad of [{ dailyPct: 0 }, { dailyPct: 11 }, { reinvestPct: 101 }, { startBalance: -1 }, { startDate: '2028-01-03' }, { startDate: '' }])
+      expect(parseWorkspace(edited(bad)).ok).toBe(false)
+    expect(parseWorkspace({ settings: { ...base.settings, compound: 'x' } }).ok).toBe(false)
   })
 })
