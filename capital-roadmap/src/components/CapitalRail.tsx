@@ -22,7 +22,7 @@ export function CapitalRail({
   const from = Math.min(settings.levels[0]!.threshold, ledger.startingBalance)
   const to = settings.finalGoal
   const at = (amount: number) => clamp(percentOf(amount - from, to - from), 0, 100)
-  const estimates = new Map(forecast.goals.map((goal) => [goal.amount, goal.atPace]))
+  const estimates = new Map(forecast.goals.map((goal) => [goal.amount, goal.estimate?.date]))
   return (
     <div>
       <Rail
@@ -48,9 +48,11 @@ export function CapitalRail({
           </>
         }
       />
-      {forecast.goals.some((goal) => goal.atPace) && (
+      {forecast.goals.some((goal) => goal.estimate) && (
         <p className="mt-3 text-sm text-faint">
-          Dates ahead are estimates if your results so far continue, not guaranteed.
+          {forecast.pace
+            ? 'Dates ahead are estimates if your results so far continue, not guaranteed.'
+            : 'Dates ahead assume every daily target is met, not guaranteed. They adjust as you record results.'}
         </p>
       )}
     </div>

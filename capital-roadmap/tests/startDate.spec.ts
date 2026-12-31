@@ -38,7 +38,7 @@ describe('start date', () => {
     expect(plan[0]).toMatchObject({ date: '2027-01-04', opening: 20_000, closing: 20_600, isAhead: true })
     const { goals } = forecastGoals(ledger, currentSession(ledger, today), today)
     for (const { amount, atPlan } of goals)
-      expect(plan.find((item) => item.closing! >= amount)?.date).toBe(atPlan)
+      expect(plan.find((item) => item.closing! >= amount)?.date).toBe(atPlan?.date)
   })
   it('prints the calendar day and the start date on the report', () => {
     const ledger = buildLedger(workspace)

@@ -39,6 +39,16 @@ export function plural(count: number, noun: string): string {
   return `${count.toLocaleString('en-US')} ${noun}${count === 1 ? '' : 's'}`
 }
 
+/** Rough length of a stretch: "3 days", "about 5 weeks", "about 7 months". */
+export function roughTime(calendarDays: number): string {
+  if (calendarDays < 6) return plural(calendarDays, 'day')
+  const weeks = Math.round(calendarDays / 7)
+  if (weeks <= 20) return `about ${plural(weeks, 'week')}`
+  const months = Math.round(calendarDays / 30.44)
+  if (months < 24) return `about ${plural(months, 'month')}`
+  return `about ${(calendarDays / 365.25).toFixed(1).replace('.0', '')} years`
+}
+
 /** "1 mini", "5 micros". */
 export const sizeOf = (level: Pick<LevelConfig, 'minis' | 'unit'>): string => plural(level.minis, level.unit)
 

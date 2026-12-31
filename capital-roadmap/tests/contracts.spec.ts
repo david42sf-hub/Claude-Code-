@@ -4,7 +4,7 @@ import { profitPerTrade, targetsFor } from '../src/domain/levels'
 import { emptyPropFirms } from '../src/domain/propFirms'
 import type { Workspace } from '../src/domain/types'
 import { parseWorkspace } from '../src/domain/validation'
-import { sizeOf } from '../src/lib/format'
+import { roughTime, sizeOf } from '../src/lib/format'
 
 const { settings } = emptyWorkspace()
 const level = (minis: number, unit: 'mini' | 'micro') => ({ ...settings.levels[0]!, minis, unit })
@@ -17,6 +17,11 @@ describe('minis and micros', () => {
     })
     expect(targetsFor(level(10, 'micro'), settings)).toEqual(targetsFor(level(1, 'mini'), settings))
     expect(profitPerTrade(level(3, 'micro'), { profitPerTradePerMini: 333.33 })).toBe(100)
+  })
+  it('rounds long stretches of time', () => {
+    expect([1, 10, 36, 140, 200, 365, 800].map(roughTime)).toEqual([
+      '1 day', 'about 1 week', 'about 5 weeks', 'about 20 weeks', 'about 7 months', 'about 12 months', 'about 2.2 years',
+    ])
   })
   it('names the size', () => {
     expect([sizeOf(level(1, 'mini')), sizeOf(level(1, 'micro')), sizeOf(level(5, 'micro'))]).toEqual(['1 mini', '1 micro', '5 micros'])

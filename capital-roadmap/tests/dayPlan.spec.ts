@@ -33,7 +33,7 @@ describe('day by day plan', () => {
       const plan = planByDay(ledger, today)
       expect(goals).toHaveLength(4)
       for (const { amount, atPlan } of goals)
-        expect(plan.find((item) => item.closing! >= amount)?.date).toBe(atPlan)
+        expect(plan.find((item) => item.closing! >= amount)?.date).toBe(atPlan?.date)
     }
   })
   it('keeps the real level and limit of past days, recorded or not', () => {

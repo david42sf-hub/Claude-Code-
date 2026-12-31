@@ -173,7 +173,7 @@ export function Amount({
   below = false,
   children,
 }: {
-  pct: string
+  pct: ReactNode
   below?: boolean
   children: ReactNode
 }) {

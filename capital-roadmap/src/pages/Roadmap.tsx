@@ -5,8 +5,8 @@ import { mediumDate } from '../domain/dates'
 import { capitalProgress, type Milestone } from '../domain/ledger'
 import { targetsFor } from '../domain/levels'
 import { percentOf, clamp } from '../domain/money'
-import { forecastGoals } from '../domain/projection'
-import { changeOf, percent, plural, shareOf, sizeOf, usd } from '../lib/format'
+import { forecastGoals, type Goal } from '../domain/projection'
+import { changeOf, percent, plural, roughTime, shareOf, sizeOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 
 type Status = 'completed' | 'active' | 'upcoming'
@@ -17,15 +17,34 @@ const nodeStyle: Record<Status, string> = {
   upcoming: 'border-line-strong bg-page text-faint',
 }
 
+/** How long until a milestone, by the trader's results or, before there are any, by the plan. */
+function TimeToReach({ goal: { estimate, atPlan } }: { goal: Goal }) {
+  return (
+    <div className="mt-3 rounded-md border border-dashed border-line-strong px-3 py-2">
+      <p className="text-[13px] text-muted">Estimated time</p>
+      <p className="font-semibold">{estimate ? plural(estimate.tradingDays, 'trading day') : 'Not at this pace'}</p>
+      {estimate ? (
+        <p className="text-[13px] text-muted">
+          {roughTime(estimate.calendarDays)}
+          <span className="block">{mediumDate(estimate.date)}</span>
+        </p>
+      ) : (
+        atPlan && (
+          <p className="text-[13px] text-muted">{mediumDate(atPlan.date)} if every target is met</p>
+        )
+      )}
+    </div>
+  )
+}
+
 export function Roadmap() {
   const { ledger, session, today } = useAccount()
   const { settings, balance } = ledger
   const progress = capitalProgress(ledger)
   const { milestones, next, current } = progress
   const { level: activeLevel, nextLevel } = session
-  const forecast = new Map(
-    forecastGoals(ledger, session, today).goals.map((goal) => [goal.amount, goal.atPace]),
-  )
+  const { pace, goals } = forecastGoals(ledger, session, today)
+  const forecast = new Map(goals.map((goal) => [goal.amount, goal]))
   // Side by side while they fit; longer roadmaps stay in one column.
   const isRow = milestones.length <= 5
   const goalReached = milestones.at(-1)!.reached
@@ -148,11 +167,7 @@ export function Roadmap() {
                         ? 'Starting capital'
                         : `${usd(amount - balance)} away (${changeOf(amount - balance, balance)})`}
                   </p>
-                  {forecast.get(amount) && (
-                    <p className="mt-0.5 text-[13px] text-muted">
-                      Est. {mediumDate(forecast.get(amount)!)}
-                    </p>
-                  )}
+                  {forecast.has(amount) && <TimeToReach goal={forecast.get(amount)!} />}
                   {level && targets ? (
                     <dl className={`mt-3 border-t pt-1 [&>div]:py-2 ${isRow ? '' : 'gap-x-10 sm:grid sm:grid-cols-2 lg:grid-cols-3'}`}>
                       <Row label="Trades a day" value={level.tradesPerDay} />
@@ -177,8 +192,11 @@ export function Roadmap() {
       </ol>
       <p className="pane-loose text-sm text-faint">
         Amounts per level are daily targets, with their percentage of the level's threshold. A level activates on the trading day after the balance
-        crosses its threshold, and losing days never lower it. Estimated dates assume your recorded results continue; they are
-        theoretical, not guaranteed.
+        crosses its threshold, and losing days never lower it. Time counts from your next trading day.{' '}
+        {pace
+          ? 'Estimates assume your recorded results continue and change with every result you add'
+          : 'Estimates assume every daily target is met until you record results, then follow your own pace'}
+        ; they are theoretical, not guaranteed.
         {session.isManual && ' The active level is currently set by hand in Settings.'}
       </p>
     </>

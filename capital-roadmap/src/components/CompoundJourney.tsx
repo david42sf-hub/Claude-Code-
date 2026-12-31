@@ -4,7 +4,7 @@ import { daysBetween, longDate, mediumDate } from '../domain/dates'
 import { planByDay, planReaches } from '../domain/dayPlan'
 import { cents, clamp, percentOf } from '../domain/money'
 import { COMPOUND_STEPS, saveStep, savedStep } from '../lib/compoundStep'
-import { changeOf, percent, plural, shareOf, usd } from '../lib/format'
+import { changeOf, percent, plural, roughTime, shareOf, usd } from '../lib/format'
 import { useAccount } from '../state/account'
 import { Rail } from './Rail'
 import { Amount, Button, Card, DataTable, ProjectionBadge, Stat } from './ui'
@@ -34,7 +34,6 @@ export function CompoundJourney() {
   const ahead = goals.findIndex((goal) => goal.amount > balance)
   const final = goals.at(-1)!.row
   const first = rows[0]!.date
-  const weeks = (date: string) => Math.max(1, Math.round((daysBetween(first, date) + 1) / 7))
 
   return (
     <Card
@@ -117,7 +116,7 @@ export function CompoundJourney() {
           {
             header: 'Time',
             cell: ({ row }) =>
-              row ? <Amount below pct={`about ${plural(weeks(row.date), 'week')}`}>{plural(row.day, 'trading day')}</Amount> : '—',
+              row ? <Amount below pct={roughTime(daysBetween(first, row.date) + 1)}>{plural(row.day, 'trading day')}</Amount> : '—',
           },
           { header: 'Compound', cell: ({ row }) => (row ? mediumDate(row.date) : 'Not in 2027') },
           {

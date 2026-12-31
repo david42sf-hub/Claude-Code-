@@ -316,11 +316,28 @@ describe('goal dates', () => {
     expect(goals.map((goal) => goal.amount)).toEqual([30_000, 40_000, 50_000, 80_000])
     expect(goals.every((goal) => goal.atPace === null)).toBe(true)
     // 55 weekdays, today included
-    expect(goals.at(-1)!.atPlan).toBe('2026-05-15')
+    expect(goals.at(-1)!.atPlan?.date).toBe('2026-05-15')
+  })
+  it('times each level by the plan first, and by the results once there are some', () => {
+    const before = forecast([], '2026-03-02').goals
+    expect(before.map((goal) => goal.estimate)).toEqual(before.map((goal) => goal.atPlan))
+    expect(before.at(-1)!.estimate).toEqual({ date: '2026-05-15', tradingDays: 55, calendarDays: 75 })
+
+    // The same day recorded better, as planned and worse moves the estimate accordingly.
+    const [strong, exact, weak] = [2400, 1200, 600].map(
+      (profit) => forecast([record('2026-03-02', profit, profit / 2)], '2026-03-02').goals.at(-1)!.estimate!,
+    )
+    expect(exact!).toEqual({ date: '2026-05-15', tradingDays: 54, calendarDays: 74 })
+    expect(strong!.tradingDays).toBeLessThan(exact!.tradingDays)
+    expect(weak!.tradingDays).toBeGreaterThan(exact!.tradingDays)
+
+    const losing = forecast([record('2026-03-02', -600)], '2026-03-02').goals[0]!
+    expect(losing.estimate).toBeNull()
+    expect(losing.atPlan).not.toBeNull()
   })
   it('matches the plan when results match the targets', () => {
     const { goals } = forecast([record('2026-03-02', 1200, 600)], '2026-03-02')
-    for (const goal of goals) expect(goal.atPace).toBe(goal.atPlan)
+    for (const goal of goals) expect(goal.atPace).toEqual(goal.atPlan)
   })
   it('comes later with weaker results, in milestone order', () => {
     const dates = weekdays('2026-03-02', 5)
@@ -328,9 +345,9 @@ describe('goal dates', () => {
       dates.map((d, i) => (i === 2 ? record(d, -300) : record(d, 900, 450))),
       dates.at(-1)!,
     )
-    const paced = goals.map((goal) => goal.atPace!)
+    const paced = goals.map((goal) => goal.atPace!.date)
     expect(paced).toEqual([...paced].sort())
-    expect(paced.at(-1)! > goals.at(-1)!.atPlan!).toBe(true)
+    expect(paced.at(-1)! > goals.at(-1)!.atPlan!.date).toBe(true)
   })
   it('gives no date when the account does not grow', () => {
     const { pace, goals } = forecast(

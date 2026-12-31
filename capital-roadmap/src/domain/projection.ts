@@ -177,12 +177,30 @@ export function dateOfTradingDay(
   return daysPerWeek <= 5 && pastFriday < 2 ? addDays(date, 2 - pastFriday) : date
 }
 
+export interface GoalTime {
+  date: ISODate
+  /** Sessions it takes, counting the next one as the first. */
+  tradingDays: number
+  /** The same stretch on the calendar, weekends included. */
+  calendarDays: number
+}
+
+export interface Goal {
+  amount: number
+  /** If the recorded results continue; null without results, or when they do not get there. */
+  atPace: GoalTime | null
+  /** If every daily target is met from the current balance. */
+  atPlan: GoalTime | null
+  /** The one to show: the plan until there are results, then the pace they set. */
+  estimate: GoalTime | null
+}
+
 export interface GoalForecast {
   /** Recorded days behind the pace; 0 when there are none yet. */
   days: number
   pace: { scenario: Scenario; withdrawalPct: number } | null
   /** One entry per milestone not reached yet, the final goal last. */
-  goals: { amount: number; atPace: ISODate | null; atPlan: ISODate | null }[]
+  goals: Goal[]
 }
 
 /** When each pending milestone would be reached if the recorded results simply continued. */
@@ -221,19 +239,19 @@ export function forecastGoals(ledger: Ledger, session: Session, today: ISODate):
     actual >= planned || nth == null
       ? planDate(nth)
       : dateOfTradingDay(nth, actual, today, recorded, settings.tradingDaysPerWeek)
+  const time = (date: ISODate | null, tradingDays: number | null | undefined): GoalTime | null =>
+    date === null || tradingDays == null
+      ? null
+      : { date, tradingDays, calendarDays: Math.max(1, daysBetween(planDate(1)!, date) + 1) }
   return {
     days: days.length,
     pace,
-    goals: plan.milestones.flatMap(({ amount, day }, index) =>
-      peak >= amount
-        ? []
-        : [
-            {
-              amount,
-              atPace: paceDate(paced?.milestones[index]!.day),
-              atPlan: planDate(day),
-            },
-          ],
-    ),
+    goals: plan.milestones.flatMap(({ amount, day }, index) => {
+      if (peak >= amount) return []
+      const pacedDay = paced?.milestones[index]!.day
+      const atPlan = time(planDate(day), day)
+      const atPace = time(paceDate(pacedDay), pacedDay)
+      return [{ amount, atPace, atPlan, estimate: pace ? atPace : atPlan }]
+    }),
   }
 }

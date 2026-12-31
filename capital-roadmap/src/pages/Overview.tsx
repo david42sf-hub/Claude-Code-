@@ -8,11 +8,11 @@ import { CompoundJourney } from '../components/CompoundJourney'
 import { CompoundRow } from '../components/CompoundRow'
 import { StartCard } from '../components/StartCard'
 import { TargetLine } from '../components/TargetCard'
-import { Amount, Badge, Button, Card, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
+import { Amount, Badge, Button, Card, DataTable, Notice, ProjectionBadge, Row, Stat, pnlTone } from '../components/ui'
 import { computeMetrics } from '../domain/analytics'
 import { planByDay } from '../domain/dayPlan'
 import { longDate, mediumDate, shortDate } from '../domain/dates'
-import { capitalProgress } from '../domain/ledger'
+import { capitalProgress, type Milestone } from '../domain/ledger'
 import { buildPeriod } from '../domain/periods'
 import {
   MIN_DAYS_FOR_PACE,
@@ -21,8 +21,9 @@ import {
   paceFromHistory,
   simulate,
   tradingDaysLeft,
+  type GoalTime,
 } from '../domain/projection'
-import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
+import { changeOf, percent, plural, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { useAccount } from '../state/account'
 
 function YearEndCard() {
@@ -109,6 +110,7 @@ function GoalDateCard() {
   const { days, pace, goals } = forecastGoals(ledger, session, today)
   const goal = goals.at(-1)
   if (!goal) return null
+  const byAmount = new Map(goals.map((item) => [item.amount, item]))
 
   return (
     <Card
@@ -117,57 +119,98 @@ function GoalDateCard() {
       subtitle={
         pace
           ? `If your results so far continue (${plural(days, 'recorded day')})`
-          : 'Record your first result to get a date based on your own trading'
+          : 'If you meet every daily target. It adjusts to your own results as you record them'
       }
       action={<ProjectionBadge />}
     >
-      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
-        <div>
-          <p className="text-4xl font-semibold tracking-tight sm:text-5xl">
-            {goal.atPace ? mediumDate(goal.atPace) : pace ? 'Not at this pace' : '—'}
-          </p>
-          {pace && (
-            <p className="mt-3 text-muted">
-              {percent(pace.scenario.winRate, 0)} winning days, averaging{' '}
-              {percent(pace.scenario.winPct, 0)} of the daily target, with{' '}
-              {percent(pace.withdrawalPct, 0)} of the profit withdrawn.
-            </p>
-          )}
-          {pace && !goal.atPace && (
-            <p className="mt-2 text-muted">
-              After losses and withdrawals, the account does not grow enough to get there.
-            </p>
-          )}
-          {goal.atPlan && (
-            <p className="mt-2 text-muted">
-              Meeting every daily target from here:{' '}
-              <span className="font-medium whitespace-nowrap text-ink">{mediumDate(goal.atPlan)}</span>
-            </p>
-          )}
-        </div>
-        {goals.length > 1 && (
-          <dl className="border-t pt-1 lg:border-t-0 lg:pt-0">
-            {goals.slice(0, -1).map(({ amount, atPace }) => (
-              <Row
-                key={amount}
-                label={`Reaches ${usd(amount)} (${changeOf(amount - ledger.balance, ledger.balance)})`}
-                value={atPace ? mediumDate(atPace) : pace ? 'Not at this pace' : '—'}
-              />
-            ))}
-          </dl>
-        )}
-      </div>
-      <p className="mt-5 text-sm text-faint">
+      <p className="text-4xl font-semibold tracking-tight sm:text-5xl">
+        {goal.estimate ? mediumDate(goal.estimate.date) : 'Not at this pace'}
+      </p>
+      {goal.estimate && (
+        <p className="mt-3 text-muted">
+          {plural(goal.estimate.tradingDays, 'trading day')}, {roughTime(goal.estimate.calendarDays)}.
+        </p>
+      )}
+      {pace && (
+        <p className="mt-2 text-muted">
+          {percent(pace.scenario.winRate, 0)} winning days, averaging {percent(pace.scenario.winPct, 0)} of
+          the daily target, with {percent(pace.withdrawalPct, 0)} of the profit withdrawn.
+          {!goal.estimate &&
+            ' After losses and withdrawals, the account does not grow enough to get there.'}
+        </p>
+      )}
+
+      <h3 className="mt-6 mb-3 border-t pt-5 font-semibold">Time to each level</h3>
+      <DataTable
+        caption="Time to each level"
+        rows={capitalProgress(ledger).milestones}
+        rowKey={(item) => String(item.amount)}
+        columns={[
+          {
+            header: 'Level',
+            cell: ({ amount, level, reached }) => (
+              <Amount
+                below
+                pct={
+                  <>
+                    {usd(amount)}{' '}
+                    {!reached && (
+                      <span className="block sm:inline">
+                        ({changeOf(amount - ledger.balance, ledger.balance)})
+                      </span>
+                    )}
+                  </>
+                }
+              >
+                <span className="font-semibold">{level ? `Level ${level.id}` : 'Goal'}</span>
+              </Amount>
+            ),
+          },
+          {
+            header: 'Time',
+            cell: ({ amount, reached }) =>
+              reached ? 'Reached' : <GoalDuration time={byAmount.get(amount)?.estimate} />,
+          },
+          {
+            header: 'Date',
+            cell: ({ amount, reached, reachedOn }) => {
+              const date = reached ? reachedOn : byAmount.get(amount)?.estimate?.date
+              return date ? mediumDate(date) : reached ? 'From the start' : '—'
+            },
+          },
+          ...(pace
+            ? [
+                {
+                  header: 'Meeting every target',
+                  cell: ({ amount }: Milestone) => {
+                    const time = byAmount.get(amount)?.atPlan
+                    return time ? (
+                      <Amount below pct={plural(time.tradingDays, 'trading day')}>{mediumDate(time.date)}</Amount>
+                    ) : (
+                      '—'
+                    )
+                  },
+                },
+              ]
+            : []),
+        ]}
+      />
+      <p className="mt-4 text-sm text-faint">
         {pace && days < RELIABLE_PACE_DAYS && (
           <span className="text-warn">
-            Early estimate: with {plural(days, 'day')} recorded, one result can move this date a lot.
-            It settles after about {RELIABLE_PACE_DAYS} days.{' '}
+            Early estimate: with {plural(days, 'day')} recorded, one result can move these dates a lot.
+            They settle after about {RELIABLE_PACE_DAYS} days.{' '}
           </span>
         )}
-        The date updates with every result. Calculated, not guaranteed.
+        Time counts from your next trading day and updates with every result. Calculated, not guaranteed.
       </p>
     </Card>
   )
+}
+
+function GoalDuration({ time }: { time: GoalTime | null | undefined }) {
+  if (!time) return 'Not at this pace'
+  return <Amount below pct={roughTime(time.calendarDays)}>{plural(time.tradingDays, 'trading day')}</Amount>
 }
 
 /** What to aim for and where to stop, for today or the next session once today is done. */

@@ -1,4 +1,4 @@
-import { changeOf, percent, plural, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
+import { changeOf, percent, plural, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
 import { compoundDays, compoundGoals, compoundPlan, compoundTop, compoundTotals, groupCompound, type CompoundRow } from './compound'
 import { longDate, mediumDate, monthName } from './dates'
@@ -220,10 +220,10 @@ export function buildReport(
     title: 'Capital roadmap and dates',
     intro: forecast.pace
       ? `Estimated dates assume your results so far continue (${plural(count, 'recorded day')}). They are theoretical, not guaranteed.${count < RELIABLE_PACE_DAYS ? ` Early estimate: it settles after about ${RELIABLE_PACE_DAYS} days.` : ''}`
-      : 'Record your first result to get estimated dates based on your own trading.',
+      : 'Estimated dates assume every daily target is met. Once you record results, they follow your own trading. Theoretical, not guaranteed.',
     tables: [
       {
-        head: ['Milestone', 'Growth', 'Unlocks', 'Status', 'Date at your pace', 'If every target is met'],
+        head: ['Milestone', 'Growth', 'Unlocks', 'Status', 'Estimated date', 'Time', 'If every target is met'],
         text: [2, 3],
         rows: progress.milestones.map(({ amount, level, reached, reachedOn }) => {
           const goal = goals.get(amount)
@@ -236,12 +236,13 @@ export function buildReport(
               ? reachedOn
                 ? mediumDate(reachedOn)
                 : 'Starting capital'
-              : goal?.atPace
-                ? mediumDate(goal.atPace)
-                : forecast.pace
-                  ? 'Not at this pace'
-                  : '-',
-            goal?.atPlan ? mediumDate(goal.atPlan) : '-',
+              : goal?.estimate
+                ? mediumDate(goal.estimate.date)
+                : 'Not at this pace',
+            goal?.estimate
+              ? `${plural(goal.estimate.tradingDays, 'trading day')}, ${roughTime(goal.estimate.calendarDays)}`
+              : '-',
+            goal?.atPlan ? `${mediumDate(goal.atPlan.date)} (${plural(goal.atPlan.tradingDays, 'trading day')})` : '-',
           ]
         }),
       },
