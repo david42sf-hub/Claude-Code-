@@ -1,5 +1,6 @@
 import { percentOf } from '../domain/money'
-import type { LevelComparison } from '../domain/compare'
+import { mediumDate } from '../domain/dates'
+import type { LevelComparison, ResultArrival } from '../domain/compare'
 import type { LevelConfig } from '../domain/types'
 
 /** $1,200 · $1,200.50 · -$300. Cents appear only when there are any. */
@@ -46,9 +47,17 @@ export function leadText({ plan, compound, compoundLead }: LevelComparison): str
     if (compoundLead === 0) return 'Same day'
     return `${compoundLead > 0 ? 'Compound' : 'Your plan'}, ${plural(Math.abs(compoundLead), 'day')} sooner`
   }
-  const rank = { start: 0, reached: 1, ahead: 1, never: 2 }
+  const rank = { start: 0, day: 1, never: 2 }
   const difference = rank[plan.kind] - rank[compound.kind]
   return difference === 0 ? '—' : difference > 0 ? 'Compound' : 'Your plan'
+}
+
+/** When the recorded results get to a level. */
+export function resultText(results: ResultArrival): string {
+  if (results.kind === 'none') return '—'
+  if (results.kind === 'start') return 'From the start'
+  if (results.kind === 'never') return 'Not at this pace'
+  return `${mediumDate(results.date)} (${results.kind === 'reached' ? 'reached' : 'estimated'})`
 }
 
 /** Rough length of a stretch: "3 days", "about 5 weeks", "about 7 months". */

@@ -88,10 +88,11 @@ export function planByDay(ledger: Ledger, today: ISODate, until?: ISODate): Plan
 
   let { balance, peak } = ledger
   let end = endOfMonth(addDays(endOfMonth(ahead), 1))
-  if (until && until > end) end = until
   let reached = peak >= settings.finalGoal
   let count = 0
-  for (let date = ahead; count < MAX_DAYS_AHEAD && (!reached || date <= end); date = addDays(date, 1)) {
+  const goesOn = (date: ISODate) =>
+    (until !== undefined && date <= until) || (count < MAX_DAYS_AHEAD && (!reached || date <= end))
+  for (let date = ahead; goesOn(date); date = addDays(date, 1)) {
     if (!isTradingDay(date, tradingDaysPerWeek)) continue
     count++
     const level = overrideOn(settings, overrides, date) ?? levelForCapital(settings.levels, peak)
@@ -107,8 +108,14 @@ export function planByDay(ledger: Ledger, today: ISODate, until?: ISODate): Plan
   return plan
 }
 
-/** When the account's own plan closes at an amount if every target is met; null if not in the plan. */
-export function planReaches(ledger: Ledger, plan: PlanDay[], amount: number): ISODate | 'Reached' | null {
-  if (ledger.peak >= amount) return 'Reached'
-  return plan.find((item) => item.closing !== null && item.closing >= amount)?.date ?? null
+/**
+ * The plan as it was on its first day: every target met since the starting balance, whatever the
+ * results have been. It stays put, so results can be measured against it.
+ */
+export function originalPlan(ledger: Ledger, today: ISODate, until: ISODate): PlanDay[] {
+  const { settings, startingBalance } = ledger
+  const planned = settings.startDate && nextTradingDay(settings.startDate, settings.tradingDaysPerWeek)
+  const first = [planned, ledger.days[0]?.date].filter((date) => !!date).sort()[0] ?? today
+  const untouched = { ...ledger, days: [], byDate: new Map(), timeline: [], balance: startingBalance, peak: startingBalance }
+  return planByDay(untouched, first, until)
 }

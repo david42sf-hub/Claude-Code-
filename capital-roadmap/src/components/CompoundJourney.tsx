@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { compoundDays, compoundGoals, compoundPlan, COMPOUND_2027 } from '../domain/compound'
 import { daysBetween, longDate, mediumDate } from '../domain/dates'
-import { planByDay, planReaches } from '../domain/dayPlan'
+import { originalPlan, planByDay } from '../domain/dayPlan'
 import { cents, clamp, percentOf } from '../domain/money'
 import { COMPOUND_STEPS, saveStep, savedStep } from '../lib/compoundStep'
 import { changeOf, percent, plural, roughTime, shareOf, usd } from '../lib/format'
@@ -20,7 +20,10 @@ export function CompoundJourney() {
   const [limit, setLimit] = useState(PAGE)
   const { startBalance, dailyPct, reinvestPct } = settings.compound
   const { rows, plan } = useMemo(
-    () => ({ rows: compoundDays(compoundPlan(settings.compound)), plan: planByDay(ledger, today, COMPOUND_2027.endDate) }),
+    () => ({
+      rows: compoundDays(compoundPlan(settings.compound)),
+      plan: originalPlan(ledger, today, COMPOUND_2027.endDate),
+    }),
     [ledger, today, settings.compound],
   )
   const { finalGoal } = settings
@@ -31,7 +34,7 @@ export function CompoundJourney() {
   const marks = compoundGoals(rows, startBalance, high - low, [finalGoal])
 
   // The same session as the account's plan: the next one once today's result is recorded.
-  const session = plan.find((item) => item.isAhead)?.date ?? today
+  const session = planByDay(ledger, today).find((item) => item.isAhead)?.date ?? today
   const done = rows.filter((row) => row.date < session)
   const balance = done.at(-1)?.balance ?? startBalance
   const next = rows[done.length]
@@ -137,8 +140,9 @@ export function CompoundJourney() {
           {
             header: 'Your plan',
             cell: ({ amount }) => {
-              const date = planReaches(ledger, plan, amount)
-              return date === null ? '—' : date === 'Reached' ? date : mediumDate(date)
+              if (amount <= ledger.startingBalance) return 'From the start'
+              const day = plan.find((item) => item.closing! >= amount)
+              return day ? mediumDate(day.date) : '—'
             },
           },
           {
@@ -163,7 +167,7 @@ export function CompoundJourney() {
       )}
       <p className="mt-4 text-sm text-faint">
         Time counts from the first day of the compound. Your plan is the date with your own levels if every
-        target is met. Both assume no losing days: theoretical, not guaranteed. The compound is a reference
+        target is met since the start. Both assume no losing days: theoretical, not guaranteed. The compound is a reference
         and never changes your targets.
       </p>
     </Card>

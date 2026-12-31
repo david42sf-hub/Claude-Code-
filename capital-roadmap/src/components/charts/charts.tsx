@@ -21,6 +21,7 @@ export const COLORS = {
   withdrawn: 'var(--color-out-mark)',
   plan: 'var(--color-plan)',
   compound: 'var(--color-compound)',
+  results: 'var(--color-results)',
 }
 
 const tick = { fill: 'var(--color-faint)', fontSize: 12 }
@@ -204,33 +205,34 @@ export function TrendChart({
   )
 }
 
-/** Marks a path where its row says `<key>Mark`: a circle or, for the second path, a diamond. */
+const SHAPES = ['circle', 'diamond', 'square'] as const
+
+/** Marks a path where its row says `<key>Mark`. Each path has its own shape, besides its colour. */
 function PathMark({
   cx,
   cy,
   payload,
   name,
   color,
-  diamond,
+  shape,
 }: {
   cx?: number
   cy?: number
   payload?: Record<string, unknown>
   name: string
   color: string
-  diamond: boolean
+  shape: (typeof SHAPES)[number]
 }) {
   if (cx === undefined || cy === undefined || !payload?.[`${name}Mark`]) return null
   const ring = { fill: color, stroke: 'var(--color-surface)', strokeWidth: 2 }
-  return diamond ? (
-    <path d={`M${cx},${cy - 7}L${cx + 7},${cy}L${cx},${cy + 7}L${cx - 7},${cy}Z`} {...ring} />
-  ) : (
-    <circle cx={cx} cy={cy} r={5.5} {...ring} />
-  )
+  if (shape === 'square') return <rect x={cx - 5.5} y={cy - 5.5} width={11} height={11} {...ring} />
+  if (shape === 'diamond')
+    return <path d={`M${cx},${cy - 7}L${cx + 7},${cy}L${cx},${cy + 7}L${cx - 7},${cy}Z`} {...ring} />
+  return <circle cx={cx} cy={cy} r={5.5} {...ring} />
 }
 
 /**
- * Two paths over the same days, with every level drawn across and named in the right margin,
+ * Paths over the same days, with every level drawn across and named in the right margin,
  * clear of the lines. Marks show the day each path gets to each level.
  */
 export function PathsChart({
@@ -240,8 +242,8 @@ export function PathsChart({
   formatX,
   formatXLong = formatX,
   height = 380,
-  levels,
-}: Shared & { levels: { value: number; name: string; shortName: string }[] }) {
+  levels = [],
+}: Shared & { levels?: { value: number; name: string; shortName: string }[] }) {
   const isWide = window.matchMedia('(min-width: 48rem)').matches
   const values = [...numbers(data, series.map((item) => item.key)), ...levels.map((item) => item.value)]
   const scale = niceScale(Math.min(0, ...values), Math.max(...values))
@@ -257,7 +259,7 @@ export function PathsChart({
   return (
     <div role="img" aria-label={label} style={{ height }}>
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height }}>
-        <ComposedChart data={data} margin={{ ...margin, right: isWide ? 116 : 42 }}>
+        <ComposedChart data={data} margin={{ ...margin, right: !levels.length ? margin.right : isWide ? 116 : 42 }}>
           {frame(formatX, scale)}
           {levels.map((item) => (
             <ReferenceLine
@@ -289,11 +291,11 @@ export function PathsChart({
               key={item.key}
               dataKey={item.key}
               stroke={item.color}
-              strokeWidth={2}
+              strokeWidth={index === 2 ? 3 : 2}
               strokeLinecap="round"
               connectNulls
               isAnimationActive={false}
-              dot={<PathMark name={item.key} color={item.color} diamond={index > 0} />}
+              dot={<PathMark name={item.key} color={item.color} shape={SHAPES[index]!} />}
               activeDot={{ r: 4, stroke: 'var(--color-surface)', strokeWidth: 2 }}
             />
           ))}

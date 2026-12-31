@@ -182,7 +182,7 @@ function GoalDateCard() {
           ...(pace
             ? [
                 {
-                  header: 'Meeting every target',
+                  header: 'Every target met from now',
                   cell: ({ amount }: Milestone) => {
                     const time = byAmount.get(amount)?.atPlan
                     return time ? (

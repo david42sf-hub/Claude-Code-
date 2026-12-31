@@ -1,9 +1,9 @@
-import { changeOf, leadText, percent, plural, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
+import { changeOf, leadText, percent, plural, resultText, roughTime, shareOf, signedUsd, sizeOf, usd, usdRound } from '../lib/format'
 import { computeMetrics } from './analytics'
 import { comparePaths, type Arrival } from './compare'
 import { compoundDays, compoundGoals, compoundPlan, compoundTotals, groupCompound, type CompoundRow } from './compound'
 import { longDate, mediumDate, monthName } from './dates'
-import { planByDay, planReaches } from './dayPlan'
+import { planByDay } from './dayPlan'
 import { capitalProgress, currentSession, type Ledger } from './ledger'
 import { MICRO, targetsFor } from './levels'
 import { cents, percentOf } from './money'
@@ -249,17 +249,25 @@ export function buildReport(
         }),
       },
       {
-        title: `Your plan and the compound (from ${usd(settings.compound.startBalance)}), if every target is met`,
-        head: ['Level', 'Balance', 'Your plan', 'Trading days', 'Compound', 'Trading days', 'First'],
+        title: `Your plan and the compound (from ${usd(settings.compound.startBalance)}), if every target is met since the start`,
+        head: ['Level', 'Balance', 'Your plan', 'Trading days', 'Compound', 'Trading days', 'First', 'Your results'],
         rows: comparison.levels.map((item) => {
           const cells = (arrival: Arrival) =>
             arrival.kind === 'start'
               ? ['From the start', '-']
               : arrival.kind === 'never'
                 ? ['Not in 2027', '-']
-                : [mediumDate(arrival.date), arrival.kind === 'ahead' ? String(arrival.days) : 'Already there']
-          return [item.name, usd(item.amount), ...cells(item.plan), ...cells(item.compound), leadText(item)]
+                : [mediumDate(arrival.date), String(arrival.days)]
+          return [item.name, usd(item.amount), ...cells(item.plan), ...cells(item.compound), leadText(item), resultText(item.results)]
         }),
+      },
+      {
+        title: `Both on ${mediumDate(comparison.end.date)}, if every target is met`,
+        head: ['Path', 'Left in the account', 'Taken out', 'Both together'],
+        rows: [
+          ...(comparison.end.plan ? [['Your plan', comparison.end.plan] as const] : []),
+          ['Compound', comparison.end.compound] as const,
+        ].map(([name, end]) => [name, usd(end.balance), usd(end.takenOut), usd(cents(end.balance + end.takenOut))]),
       },
       {
         title: 'Daily parameters of each level (% of its threshold)',
@@ -426,8 +434,9 @@ export function buildReport(
       },
       ...(book.accounts.length || book.money.length || book.steps.length ? [propSection(book, printedOn)] : []),
       compoundSection(settings, progress.milestones.map((item) => item.amount), (amount) => {
-        const date = planReaches(ledger, comparison.plan, amount)
-        return date === null ? '—' : date === 'Reached' ? date : mediumDate(date)
+        if (amount <= ledger.startingBalance) return 'From the start'
+        const day = comparison.plan.find((item) => item.closing! >= amount)
+        return day ? mediumDate(day.date) : '—'
       }),
     ],
   }
