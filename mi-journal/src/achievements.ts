@@ -1,4 +1,4 @@
-import { db, hasText, type Entry, type Found, type Reading } from './db'
+import { db, hasText, type Entry, type Found, type Milestone, type Reading } from './db'
 import { lastDay, type SheetKey } from './dates'
 
 export const AREAS = {
@@ -32,8 +32,11 @@ const WINS = [
   word('bajé (?:\\p{L}+ )?\\d+(?:[.,]\\d+)? ?(?:kg|kilos|libras|lbs)'),
   word("(?:I|we) (?:finally |just )?(?:won|passed|achieved|reached|completed|finished|beat|earned|graduated|got promoted|hit (?:my|a new))|I(?:'|’)ve (?:finally )?(?:won|passed|achieved|reached|completed|finished)"),
   word('personal best|new (?:pr|record)'),
+  // También se cuenta en presente: 'Consigo mi segundo pago', 'Alcanzo los 10K'.
+  word(`(?:consigo|alcanzo|supero) (?:por fin )?(?:${THING.slice(3, -1)}|dos|tres)`),
+  word('primera vez que (?:consigo|alcanzo|logro|gano|saco|tengo|supero|paso|consegui|conseguí|logré|gané)'),
 ]
-const STARTS = new RegExp(`^(?:(?:hoy|ayer|ya|y|por fin|al fin|finalmente)[ ,]+)*(?:logre|gane|supere|aprobe|(?:termine|complete|acabe) ${THING})(?!\\p{L})`, 'iu')
+const STARTS = new RegExp(`^(?:(?:hoy|ayer|ya|y|por fin|al fin|finalmente)[ ,]+)*(?:logre|gane|supere|aprobe|(?:termine|complete|acabe|alcance) ${THING})(?!\\p{L})`, 'iu')
 /** Delante del verbo, en la misma frase: entonces no pasó, o todavía no. */
 const NOT = word("no|nunca|jamás|jamas|ni|casi|sin|si|quiero|quisiera|quería|queria|ojalá|ojala|espero|cuando|aún|aun|todavía|todavia|intenté|intente|soñé|sueño|didn['’]t|never|almost|if|wish|hope")
 /** Lo que suena a logro y no lo es: un cumpleaños, el final del día, una operación suelta. */
@@ -46,13 +49,13 @@ const ORDINARY = [
 const MILESTONE = word('récord|record|primer[ao]?|por fin|meta|objetivo|torneo|premio')
 
 const TOPICS: [Area, RegExp][] = [
-  ['trading', /(?<!\p{L})(trad(ing|er|es?)|nq|mnq|payout|retiro|fondeo|fondead\p{L}+|prop|challenge|drawdown|operaci[oó]n\p{L}*|mercados?|bolsa|stop|forex|futuros|broker|plan de trading)(?!\p{L})/iu],
+  ['trading', /(?<!\p{L})(trad(ing|er|es?)|nq|mnq|payouts?|retiros?|funded|funding|props?|propfirms?|apex|lucid|darwinex|tradeify|topstep|fondeo|fondead\p{L}+|challenges?|drawdown|operaci[oó]n\p{L}*|mercados?|bolsa|stop|forex|futuros|broker|plan de trading)(?!\p{L})/iu],
   ['fe', /(?<!\p{L})(dios|jes[uú]s|cristo|iglesia|oraci[oó]n\p{L}*|or[ée]|orar|biblia|bauti\p{L}+|señor|ayun\p{L}+|misa|god|church|bible|pray\p{L}*)(?!\p{L})/iu],
   ['deporte', /(?<!\p{L})(gym|gimnasio|entren\p{L}+|corr[íi]|correr|carrera|marat[oó]n|km|kil[oó]metros|kg|kilos|libras|lbs|box\p{L}+|pelea|combate|mma|jiu|judo|karate|taekwondo|cintur[oó]n|sparring|sentadillas?|dominadas|flexiones|press|peso muerto|medalla|marca|torneo|partido|pr|rp|personal best|triatl[oó]n|bici|nad\p{L}+)(?!\p{L})/iu],
   ['trabajo', /(?<!\p{L})(trabajo|ascen\p{L}+|contrat\p{L}+|examen|ex[aá]menes|cursos?|gradu\p{L}+|certific\p{L}+|licenci\p{L}+|proyectos?|clientes?|empresa|negocio|estudi\p{L}+|universidad|t[ií]tulo|sueldo|ventas?|entrevista|job|work|exam|project|promoted)(?!\p{L})/iu],
   ['familia', /(?<!\p{L})(novi[oa]|espos[oa]|mujer|marido|hij\p{L}+|famili\p{L}+|padres?|madre|mam[aá]|pap[aá]|herman\p{L}+|boda|casamos|cas[ée]|amor|wife|husband|family|son|daughter)(?!\p{L})/iu],
 ]
-const areaOf = (text: string): Area => TOPICS.find(([, r]) => r.test(text))?.[0] ?? 'personal'
+export const areaOf = (text: string): Area => TOPICS.find(([, r]) => r.test(text))?.[0] ?? 'personal'
 
 const MAX_TITLE = 110
 const shorten = (s: string) => (s.length <= MAX_TITLE ? s : `${s.slice(0, MAX_TITLE).replace(/\s+\S*$/, '')}…`)
@@ -109,6 +112,8 @@ export function stampOf(text: string): string {
 
 export interface Win extends Found {
   date: SheetKey
+  /** Si viene de otra app y no de una hoja. */
+  milestone?: Milestone
 }
 
 export function winsOf({ date, text }: Pick<Entry, 'date' | 'text'>, reading?: Reading): { shown: Win[]; hidden: Win[] } {
@@ -131,15 +136,24 @@ export interface Road {
 
 const MIN_TEXT = 12
 
+/** Lo más reciente primero. Un año o un mes cuentan por su último día. */
+function byTime(a: { date: SheetKey }, b: { date: SheetKey }): number {
+  const [x, y] = [lastDay(a.date), lastDay(b.date)]
+  return x === y ? a.date.length - b.date.length : x < y ? 1 : -1
+}
+
 export async function roadmap(): Promise<Road> {
-  const [entries, readings] = await Promise.all([db.entries.toArray(), db.readings.toArray()])
+  const [entries, readings, milestones] = await Promise.all([db.entries.toArray(), db.readings.toArray(), db.milestones.toArray()])
   const byDate = new Map(readings.map((r) => [r.date, r]))
   const road: Road = { shown: [], hidden: [], unread: [], first: undefined }
-  const written = entries.filter(hasText).sort((a, b) => {
-    const [x, y] = [lastDay(a.date), lastDay(b.date)]
-    return x === y ? a.date.length - b.date.length : x < y ? 1 : -1
-  })
+  const written = entries.filter(hasText).sort(byTime)
   const titles = new Set<string>()
+  for (const m of milestones.sort((a, b) => b.createdAt - a.createdAt)) {
+    const win: Win = { date: m.date, title: m.title, quote: m.text, area: m.area, milestone: m }
+    titles.add(squash(m.title))
+    if (m.hidden) road.hidden.push(win)
+    else road.shown.push(win)
+  }
   for (const entry of written) {
     const reading = byDate.get(entry.date)
     const wins = winsOf(entry, reading)
@@ -153,6 +167,8 @@ export async function roadmap(): Promise<Road> {
     road.hidden.push(...wins.hidden)
     if (entry.text.trim().length >= MIN_TEXT && reading?.stamp !== stampOf(entry.text)) road.unread.push(entry)
   }
+  road.shown.sort(byTime)
+  road.hidden.sort(byTime)
   road.first = entries.filter(hasText).map((e) => e.date).sort((a, b) => (lastDay(a) < lastDay(b) ? -1 : 1))[0]
   return road
 }
@@ -162,8 +178,10 @@ const change = (date: SheetKey, next: (r: Reading) => Reading) =>
     await db.readings.put(next((await db.readings.get(date)) ?? { date, hidden: [] }))
   })
 
-export const hideWin = (w: Win) => change(w.date, (r) => ({ ...r, hidden: [...r.hidden, w.quote] }))
-export const showWin = (w: Win) => change(w.date, (r) => ({ ...r, hidden: r.hidden.filter((q) => !sameQuote(q, w.quote)) }))
+const setHidden = async (m: Milestone, hidden: boolean) => void (await db.milestones.update(m.id, { hidden }))
+
+export const hideWin = (w: Win) => w.milestone ? setHidden(w.milestone, true) : change(w.date, (r) => ({ ...r, hidden: [...r.hidden, w.quote] }))
+export const showWin = (w: Win) => w.milestone ? setHidden(w.milestone, false) : change(w.date, (r) => ({ ...r, hidden: r.hidden.filter((q) => !sameQuote(q, w.quote)) }))
 
 // ---------- lectura con Claude ----------
 

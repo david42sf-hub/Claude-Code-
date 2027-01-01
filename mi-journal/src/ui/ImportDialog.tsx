@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { flush } from '../autosave'
 import { planRestore, type RestorePlan } from '../backup'
 import { daysFromCsv, decode, detectOrder, guessColumns, parseCsv, type DateOrder, type Guess, type Table } from '../csv'
-import { countSheets, kindOf, longDate } from '../dates'
+import { countSheets, dayMonthYear, kindOf, longDate } from '../dates'
+import { countMilestones, KINDS, milestonesFromCsv, saveMilestones, type MilestoneFile } from '../milestones'
+import { Icon } from './Icon'
 import { MergeFlow } from './MergeFlow'
 import { Modal } from './Modal'
 
@@ -20,13 +22,16 @@ function sampleOf<T extends { date: string }>(days: T[]): T[] {
 
 const rows = (n: number) => `${n} ${n === 1 ? 'fila' : 'filas'}`
 
-export function ImportDialog({ onClose }: { onClose: () => void }) {
+export function ImportDialog({ onClose, onRoad }: { onClose: () => void; onRoad: () => void }) {
   const [opened, setOpened] = useState<Opened | null>(null)
   const [dateColumn, setDateColumn] = useState(-1)
   const [placing, setPlacing] = useState<Pick<Guess, 'kind' | 'parts'>>({})
   const [raise, setRaise] = useState(true)
   const [textColumns, setTextColumns] = useState<number[]>([])
   const [chosenOrder, setOrder] = useState<DateOrder | null>(null)
+  const [milestones, setMilestones] = useState<MilestoneFile | null>(null)
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof saveMilestones>> | null>(null)
+  const [undone, setUndone] = useState(false)
   const [plan, setPlan] = useState<RestorePlan | null>(null)
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -50,6 +55,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       setRaise(true)
       setTextColumns(guess.text)
       setOrder(null)
+      setMilestones(milestonesFromCsv(table))
       setOpened({ name: file.name, table })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo leer el archivo.')
@@ -59,6 +65,78 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const notes = read
     ? [read.undated > 0 && `${rows(read.undated)} con una fecha que no se entiende: no ${read.undated === 1 ? 'se importa' : 'se importan'}`].filter((n) => n !== false)
     : []
+
+  if (saved) {
+    return (
+      <Modal title={undone ? 'Deshecho' : 'Hitos importados'} onClose={onClose}>
+        <div className="modal-body">
+          {undone ? <p>Tu camino está como antes.</p> : (
+            <>
+              <ul className="summary">
+                {saved.added > 0 && <li>{countMilestones(saved.added)} en tu camino</li>}
+                {saved.updated > 0 && <li>{countMilestones(saved.updated)} que ya tenías, al día</li>}
+              </ul>
+              <p className="hint">Los tienes en «Mis logros». Tus hojas no han cambiado.</p>
+            </>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+        <footer>
+          {!undone && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => saved.undo().then(() => setUndone(true), (e) => {
+                console.error(e)
+                setError('No se pudo deshacer. Prueba otra vez.')
+              })}
+            >
+              Deshacer
+            </button>
+          )}
+          {undone ? <button type="button" className="primary" onClick={onClose}>Listo</button>
+            : <button type="button" className="primary" onClick={onRoad}><Icon name="trophy" /> Ver mis logros</button>}
+        </footer>
+      </Modal>
+    )
+  }
+
+  if (opened && milestones) {
+    const list = milestones.milestones
+    const dates = list.map((m) => m.date).sort()
+    const kinds = (Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => [KINDS[k], list.filter((m) => m.kind === k).length] as const).filter(([, n]) => n)
+    return (
+      <Modal title="Importar hitos" onClose={onClose}>
+        <div className="modal-body">
+          <p className="big">El archivo trae {countMilestones(list.length)}</p>
+          <p className="hint file">{opened.name}</p>
+          <p>
+            Van a «Mis logros», con su fecha, su tipo y su importancia
+            {list.length > 1 && `: del ${dayMonthYear(dates[0]).toLowerCase()} al ${dayMonthYear(dates.at(-1)!).toLowerCase()}`}. Tus hojas no cambian.
+          </p>
+          <ul className="summary">
+            {kinds.map(([name, n]) => <li key={name}>{name}: {n}</li>)}
+            {milestones.unreadable > 0 && <li className="error">{rows(milestones.unreadable)} sin fecha o sin título: no se {milestones.unreadable === 1 ? 'importa' : 'importan'}</li>}
+          </ul>
+          <button type="button" className="link plain" onClick={() => setMilestones(null)}>Prefiero guardarlos como notas en cada día</button>
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+        <footer>
+          <button type="button" className="secondary" onClick={() => setOpened(null)}>Volver</button>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => saveMilestones(list).then(setSaved, (e) => {
+              console.error(e)
+              setError('No se pudo guardar. No se ha cambiado nada en tu journal.')
+            })}
+          >
+            Añadir {countMilestones(list.length)}
+          </button>
+        </footer>
+      </Modal>
+    )
+  }
 
   if (opened && read && plan) {
     return (
@@ -184,7 +262,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       <div className="modal-body">
         <p>
           Trae notas de otra app con un archivo CSV: casi todas lo ofrecen en sus ajustes como «exportar». Cada nota irá al
-          día de su fecha, y antes de guardar nada verás cómo queda.
+          día de su fecha, y antes de guardar nada verás cómo queda. Si es una lista de hitos, con su importancia o sus
+          estrellas, irá a «Mis logros».
         </p>
         <p className="hint">Para añadir fotos, abre el día y pulsa «Añadir foto», o pégalas o arrástralas sobre la hoja.</p>
         <div className="actions">

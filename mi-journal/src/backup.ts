@@ -1,13 +1,14 @@
 import { isArea, isQuoted, stampOf } from './achievements'
 import { fromBase64, toBase64 } from './bytes'
-import { db, hasText, joinTexts, photosOf, type Day, type Entry, type Found, type Photo, type Reading } from './db'
+import { db, hasText, joinTexts, photosOf, type Day, type Entry, type Found, type Milestone, type Photo, type Reading } from './db'
+import { fromJson, toJson } from './milestones'
 import { isSheetKey, longDate, type DayKey, type SheetKey } from './dates'
 
 /**
  * El mismo formato sirve para la copia de seguridad y para descargar en JSON; los dos se pueden restaurar.
  * Se arma día a día para no tener todas las fotos en memoria a la vez.
  */
-export async function toBackup(days: Day[]): Promise<Blob> {
+export async function toBackup(days: Day[], milestones: Milestone[] = []): Promise<Blob> {
   const parts: BlobPart[] = [
     `{\n  "app": "mi-journal",\n  "version": 2,\n  "creada": ${JSON.stringify(new Date().toISOString())},\n  "dias": [\n`,
   ]
@@ -39,7 +40,7 @@ export async function toBackup(days: Day[]): Promise<Blob> {
     }
     parts.push(new Blob([JSON.stringify(day, null, 2).replace(/^/gm, '    '), i < days.length - 1 ? ',\n' : '\n']))
   }
-  parts.push('  ]\n}\n')
+  parts.push(milestones.length ? `  ],\n  "hitos": ${JSON.stringify(milestones.map(toJson), null, 2).replace(/\n/g, '\n  ')}\n}\n` : '  ]\n}\n')
   return new Blob(parts, { type: 'application/json' })
 }
 
@@ -66,6 +67,7 @@ function parseReading(date: SheetKey, text: string, raw: unknown): Reading | und
 
 export interface BackupFile {
   days: Incoming[]
+  milestones: Milestone[]
   /** Elementos del archivo que no se entienden (fecha imposible, sin texto, foto dañada…). */
   unreadable: number
 }
@@ -83,7 +85,8 @@ export function parseBackup(raw: string): BackupFile {
   const now = Date.now()
   const time = (v: unknown) => (typeof v === 'string' && Date.parse(v)) || now
   const byDate = new Map<DayKey, Incoming>()
-  let unreadable = 0
+  const { milestones, unreadable: lost } = fromJson((data as { hitos?: unknown }).hitos)
+  let unreadable = lost
   for (const item of list) {
     if (!item || !isSheetKey(item.fecha) || typeof item.texto !== 'string') {
       unreadable++
@@ -114,7 +117,7 @@ export function parseBackup(raw: string): BackupFile {
       twin ? { ...twin, text: joinTexts(twin.text, day.text), photos: [...twin.photos, ...photos] } : day,
     )
   }
-  return { days: [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)), unreadable }
+  return { days: [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1)), milestones, unreadable }
 }
 
 export interface Conflict {
@@ -129,13 +132,17 @@ export interface RestorePlan {
   photosOnly: Incoming[]
   same: number
   conflicts: Conflict[]
+  /** Hitos que no están aquí. */
+  milestones: Milestone[]
 }
 export type Choice = 'conservar' | 'reemplazar' | 'unir'
 
-export async function planRestore(days: Incoming[]): Promise<RestorePlan> {
+export async function planRestore(days: Incoming[], milestones: Milestone[] = []): Promise<RestorePlan> {
   const existing = await db.entries.bulkGet(days.map((d) => d.date))
   const have = new Set(await db.photos.where('id').anyOf(days.flatMap((d) => d.photos.map((p) => p.id))).primaryKeys())
-  const plan: RestorePlan = { fresh: [], photosOnly: [], same: 0, conflicts: [] }
+  const plan: RestorePlan = { fresh: [], photosOnly: [], same: 0, conflicts: [], milestones: [] }
+  const known = new Set(await db.milestones.where('id').anyOf(milestones.map((m) => m.id)).primaryKeys())
+  plan.milestones = milestones.filter((m) => !known.has(m.id))
   days.forEach((day, i) => {
     const now = existing[i]
     const incoming = { ...day, photos: day.photos.filter((p) => !have.has(p.id)) }
@@ -154,6 +161,7 @@ export interface RestoreResult {
   joined: number
   kept: number
   photos: number
+  milestones: number
   undo: () => Promise<void>
 }
 
@@ -166,12 +174,13 @@ export async function applyRestore(plan: RestorePlan, choices: Map<DayKey, Choic
   const missing = plan.conflicts.find((c) => !choices.has(c.date))
   if (missing) throw new Error(`Falta decidir qué hacer con ${longDate(missing.date)}.`)
 
-  const result = { added: 0, replaced: 0, joined: 0, kept: 0, photos: 0 }
+  const result = { added: 0, replaced: 0, joined: 0, kept: 0, photos: 0, milestones: plan.milestones.length }
   const changes: { before: Entry | undefined; after: Entry }[] = []
   const newPhotos: string[] = []
   const readings: { date: SheetKey; before: Reading | undefined }[] = []
 
-  await db.transaction('rw', db.entries, db.photos, db.readings, async () => {
+  await db.transaction('rw', db.entries, db.photos, db.readings, db.milestones, async () => {
+    await db.milestones.bulkPut(plan.milestones)
     const keepReading = async (reading: Reading | undefined) => {
       if (!reading) return
       const before = await db.readings.get(reading.date)
@@ -226,7 +235,8 @@ export async function applyRestore(plan: RestorePlan, choices: Map<DayKey, Choic
   })
 
   const undo = () =>
-    db.transaction('rw', db.entries, db.photos, db.readings, async () => {
+    db.transaction('rw', db.entries, db.photos, db.readings, db.milestones, async () => {
+      await db.milestones.bulkDelete(plan.milestones.map((m) => m.id))
       for (const { date, before } of readings) {
         if (before) await db.readings.put(before)
         else await db.readings.delete(date)

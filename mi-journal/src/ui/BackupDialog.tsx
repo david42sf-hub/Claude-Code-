@@ -3,8 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { flush } from '../autosave'
 import { parseBackup, planRestore, type RestorePlan } from '../backup'
 import { lastCopyDay, makeCopy } from '../copy'
-import { allDays } from '../db'
+import { allDays, db } from '../db'
 import { countSheets, dayMonthYear, kindOf } from '../dates'
+import { countMilestones } from '../milestones'
 import { SaveError } from '../save'
 import { Icon } from './Icon'
 import { MergeFlow } from './MergeFlow'
@@ -23,6 +24,7 @@ export const madeText = (name: string) =>
 
 export function BackupDialog({ onClose }: { onClose: () => void }) {
   const total = useLiveQuery(async () => (await allDays()).map((d) => d.date))
+  const milestones = useLiveQuery(() => db.milestones.count()) ?? 0
   const [last, setLast] = useState(lastCopyDay)
   const [made, setMade] = useState('')
   const [opened, setOpened] = useState<Opened | null>(null)
@@ -46,9 +48,9 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
   async function open(file: File) {
     setError('')
     try {
-      const { days, unreadable } = parseBackup(await file.text())
+      const { days, milestones, unreadable } = parseBackup(await file.text())
       await flush()
-      setOpened({ name: file.name, total: days.length, mixed: days.some((d) => kindOf(d.date) !== 'dia'), unreadable, plan: await planRestore(days) })
+      setOpened({ name: file.name, total: days.length, mixed: days.some((d) => kindOf(d.date) !== 'dia'), unreadable, plan: await planRestore(days, milestones) })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo leer el archivo.')
     }
@@ -80,11 +82,11 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
           otro sitio: con ella puedes recuperar todo o llevarlo a otro equipo.
         </p>
         <p className="hint">
-          {total === undefined ? ' ' : total.length === 0 ? 'Todavía no hay nada guardado.' : `Tienes ${countSheets(total)} con contenido.`}{' '}
+          {total === undefined ? ' ' : total.length + milestones === 0 ? 'Todavía no hay nada guardado.' : `Tienes ${countSheets(total)} con contenido${milestones ? ` y ${countMilestones(milestones)}` : ''}.`}{' '}
           {last && `Última copia: ${dayMonthYear(last)}.`}
         </p>
         <div className="actions">
-          <button type="button" className="primary" onClick={() => void backUp()} disabled={!total?.length || busy}>
+          <button type="button" className="primary" onClick={() => void backUp()} disabled={!(total?.length || milestones) || busy}>
             <Icon name="download" /> {busy ? 'Preparando…' : 'Descargar copia'}
           </button>
           <button type="button" className="secondary" onClick={() => input.current!.click()}>Restaurar una copia…</button>

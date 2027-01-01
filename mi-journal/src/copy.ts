@@ -27,7 +27,7 @@ export async function makeCopy(): Promise<string> {
   const name = `journal_copia_${todayKey()}.json`
   // Se anota el momento de empezar: lo que se escriba mientras tanto aún no tiene copia.
   const started = Date.now()
-  await saveFile(await toBackup(await allDays()), name)
+  await saveFile(await toBackup(await allDays(), await db.milestones.toArray()), name)
   localStorage.setItem(LAST, String(started))
   return name
 }
@@ -48,10 +48,10 @@ export async function copyReminder(now = Date.now()): Promise<string | null> {
   if (Number(localStorage.getItem(LATER)) > now) return null
   if (last && now - last < DUE * DAY) return null
   if (last) {
-    const isNew = (await db.entries.filter((e) => hasText(e) && e.updatedAt > last).first()) ?? (await db.photos.filter((p) => p.createdAt > last).first())
+    const isNew = (await db.entries.filter((e) => hasText(e) && e.updatedAt > last).first()) ?? (await db.photos.filter((p) => p.createdAt > last).first()) ?? (await db.milestones.filter((m) => m.createdAt > last).first())
     return isNew ? `Tu última copia es de ${ago(Math.floor((now - last) / DAY))}.` : null
   }
   const written = await db.entries.filter(hasText).primaryKeys()
   const days = new Set([...written, ...(await db.photos.orderBy('date').uniqueKeys())])
-  return days.size >= 3 ? 'Aún no tienes ninguna copia de tu journal.' : null
+  return days.size + (await db.milestones.count()) >= 3 ? 'Aún no tienes ninguna copia de tu journal.' : null
 }

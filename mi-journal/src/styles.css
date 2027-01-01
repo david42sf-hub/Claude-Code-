@@ -177,6 +177,25 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
 .road .stop.soft { background: var(--raise); color: var(--ink); font-weight: 500; }
 .road .stop .icon { width: 18px; height: 18px; }
 .node { grid-area: 1 / 2; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--sheet); color: var(--accent); box-shadow: inset 0 0 0 2.5px var(--accent); }
+/* Los hitos llevan el color de su tipo, y el círculo crece con su importancia. */
+[data-kind] { --t: 285; --tc: .1; }
+[data-kind=logro] { --t: 158; }
+[data-kind=dinero] { --t: 82; }
+[data-kind=fallo] { --t: 25; --tc: .16; }
+[data-kind=reto] { --t: 50; --tc: .13; }
+[data-kind=decision] { --t: 245; }
+[data-kind=leccion] { --t: 255; --tc: .035; }
+[data-kind=personal] { --t: 5; --tc: .14; }
+[data-kind] .node { justify-self: center; width: calc(26px + var(--size) * 2.6px); height: calc(26px + var(--size) * 2.6px); background: oklch(.54 var(--tc) var(--t)); color: #fff; box-shadow: 0 0 0 4px var(--sheet); }
+[data-kind] .node .icon { width: 52%; height: 52%; }
+.win-rank { display: flex; align-items: center; gap: 8px; color: light-dark(oklch(.6 .13 75), oklch(.82 .14 82)); font-size: 18px; line-height: 1.3; letter-spacing: .06em; }
+.win-rank i { opacity: .28; }
+.win-rank b { padding: 0 9px; border-radius: 8px; background: var(--ink); color: var(--sheet); font-size: 13px; line-height: 24px; }
+.win-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; font-size: 14px; line-height: 26px; }
+.win-tags > * { padding: 0 10px; border-radius: 13px; background: var(--sheet); color: var(--muted); overflow-wrap: anywhere; }
+.win-tags b { font-weight: 600; color: light-dark(oklch(.43 var(--tc) var(--t)), oklch(.86 calc(var(--tc) * .8) var(--t))); background: light-dark(oklch(.93 calc(var(--tc) * .35) var(--t)), oklch(.32 calc(var(--tc) * .5) var(--t))); }
+.win-text { font: 16px/1.5 var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.plain { align-self: flex-start; min-height: 44px; font-weight: 500; }
 .win { grid-area: 1 / 1; position: relative; border-radius: 20px; background: var(--raise); }
 .road .even .win { grid-column: 3; }
 .win-open { display: grid; gap: 3px; width: 100%; padding: 14px 52px 16px 18px; border-radius: 20px; text-align: left; }
@@ -273,10 +292,13 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
   .kinds button { min-width: 48px; padding: 0 10px; }
 }
 @media (max-width: 720px) {
+  .strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding: 3px 12px; }
+  .strip > * { flex: none; }
   .road::before { left: 22px; }
   .road > li { grid-template-columns: 44px 1fr; gap: 10px; }
   .road .stop { justify-self: start; }
   .node { grid-area: 1 / 1; width: 44px; height: 44px; }
+  [data-kind] .node { width: calc(24px + var(--size) * 2px); height: calc(24px + var(--size) * 2px); }
   .win, .road .even .win { grid-area: 1 / 2; }
 }
 @media (max-width: 480px) {
@@ -310,6 +332,7 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
   .memories li button:hover { background: var(--raise); }
   .to-road:hover { filter: brightness(1.12); }
   .win-open:hover { background: var(--line); }
+  .win-open:hover .win-date { color: var(--ink); }
   .month button:not(.has):hover { background: var(--cover-up); }
   .turn button:not(:disabled, [aria-pressed=true]):hover, .quiet:not(:disabled):hover, .modal header .round:hover { background: var(--line); }
 }

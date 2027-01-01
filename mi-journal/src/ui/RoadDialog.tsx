@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AREAS, hideWin, readWins, roadmap, showWin, type Area, type Win } from '../achievements'
 import { askClaude, canReadTexts } from '../claude'
 import { dayMonthYear, type SheetKey } from '../dates'
+import { countMilestones, KINDS, type Kind } from '../milestones'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
 
@@ -11,11 +12,13 @@ interface Props {
   onClose: () => void
 }
 
+const kindOfWin = (w: Win): Kind => w.milestone?.kind ?? 'logro'
 const sheets = (n: number) => `${n} ${n === 1 ? 'hoja' : 'hojas'}`
 
 export function RoadDialog({ onOpen, onClose }: Props) {
   const road = useLiveQuery(roadmap)
   const [area, setArea] = useState<Area | null>(null)
+  const [kind, setKind] = useState<Kind | 'top' | null>(null)
   const [canAsk, setCanAsk] = useState(false)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [message, setMessage] = useState('')
@@ -63,7 +66,11 @@ export function RoadDialog({ onOpen, onClose }: Props) {
   const shown = road?.shown ?? []
   const areas = (Object.keys(AREAS) as Area[]).filter((a) => shown.some((w) => w.area === a))
   const chosen = area && areas.includes(area) ? area : null
-  const visible = chosen ? shown.filter((w) => w.area === chosen) : shown
+  const marked = shown.some((w) => w.milestone)
+  const kinds = marked ? [...(shown.some((w) => w.milestone?.top) ? ['top' as const] : []), ...(Object.keys(KINDS) as Kind[]).filter((k) => shown.some((w) => kindOfWin(w) === k))] : []
+  const chosenKind = kind && kinds.includes(kind) ? kind : null
+  const visible = shown.filter((w) => (!chosen || w.area === chosen) && (!chosenKind || (chosenKind === 'top' ? w.milestone?.top : kindOfWin(w) === chosenKind)))
+  const last = visible.at(-1)
 
   return (
     <Modal title="Mis logros" wide onClose={onClose}>
@@ -72,7 +79,7 @@ export function RoadDialog({ onOpen, onClose }: Props) {
           <>
             <p className="hint">
               {shown.length
-                ? `${shown.length} ${shown.length === 1 ? 'logro' : 'logros'} en lo que has escrito. Toca uno para abrir su hoja.`
+                ? `${marked ? `${countMilestones(shown.length)} en tu camino` : `${shown.length} ${shown.length === 1 ? 'logro' : 'logros'} en lo que has escrito`}. Toca uno para abrir su hoja.`
                 : road.first
                   ? 'Todavía no encuentro logros en lo que has escrito. Aparecerán aquí cuando cuentes algo que conseguiste, terminaste o superaste.'
                   : 'Tu camino se irá llenando con lo que escribas en tu journal.'}
@@ -99,8 +106,18 @@ export function RoadDialog({ onOpen, onClose }: Props) {
             {message && <p role="status">{message}</p>}
             {error && <p className="error" role="alert">{error}</p>}
 
+            {kinds.length > 1 && (
+              <div className="chips strip" role="group" aria-label="Tipo de hito">
+                {([null, ...kinds] as const).map((k) => (
+                  <label key={k ?? 'todo'}>
+                    <input type="radio" name="kind" checked={chosenKind === k} onChange={() => setKind(k)} />
+                    <span>{k === null ? 'Todos' : k === 'top' ? 'TOP' : KINDS[k]}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             {areas.length > 1 && (
-              <div className="chips" role="group" aria-label="Ver solo">
+              <div className="chips strip" role="group" aria-label="Tema">
                 {([null, ...areas] as const).map((a) => (
                   <label key={a ?? 'todo'}>
                     <input type="radio" name="area" checked={chosen === a} onChange={() => setArea(a)} />
@@ -110,21 +127,37 @@ export function RoadDialog({ onOpen, onClose }: Props) {
               </div>
             )}
 
+            {shown.length > 0 && visible.length === 0 && <p>No hay ninguno con ese tipo y ese tema a la vez.</p>}
             {visible.length > 0 && (
               <ol className="road">
                 <li><span className="stop"><Icon name="flag" /> Hoy</span></li>
                 {visible.map((win, i) => {
                   const year = win.date.slice(0, 4)
+                  const mark = win.milestone
                   return (
-                    <Fragment key={`${win.date} ${win.quote} ${win.title}`}>
+                    <Fragment key={mark?.id ?? `${win.date} ${win.quote} ${win.title}`}>
                       {year !== visible[i - 1]?.date.slice(0, 4) && <li><h3 className="stop soft">{year}</h3></li>}
-                      <li className={i % 2 ? 'even' : undefined}>
-                        <span className="node" title={AREAS[win.area]}><Icon name={win.area} /></span>
+                      <li className={i % 2 ? 'even' : undefined} data-kind={mark?.kind} style={mark && ({ '--size': mark.importance || 5 } as CSSProperties)}>
+                        <span className="node" title={mark ? KINDS[mark.kind] : AREAS[win.area]}><Icon name={mark?.kind ?? win.area} /></span>
                         <div className="win">
                           <button type="button" className="win-open" onClick={() => onOpen(win.date)}>
-                            <span className="win-date">{dayMonthYear(win.date)} · {AREAS[win.area]}</span>
+                            <span className="win-date">
+                              {dayMonthYear(win.date)} · {!mark ? AREAS[win.area] : mark.importance ? `Importancia ${mark.importance}` : KINDS[mark.kind]}
+                            </span>
+                            {mark && (mark.top || mark.stars > 0) && (
+                              <span className="win-rank">
+                                {mark.top && <b>TOP</b>}
+                                {mark.stars > 0 && <span role="img" aria-label={`${mark.stars} de 3 estrellas`}>{'★'.repeat(mark.stars)}<i>{'★'.repeat(3 - mark.stars)}</i></span>}
+                              </span>
+                            )}
                             <span className="win-title">{win.title}</span>
-                            {!win.quote.startsWith(win.title.replace(/…$/, '')) && !win.quote.includes(win.title) && <span className="win-quote">«{win.quote}»</span>}
+                            {mark && (
+                              <span className="win-tags">
+                                <b>{KINDS[mark.kind]}</b>
+                                {mark.tags.map((t) => <span key={t}>{t}</span>)}
+                              </span>
+                            )}
+                            {mark ? mark.text && <span className="win-text">{mark.text}</span> : !win.quote.startsWith(win.title.replace(/…$/, '')) && !win.quote.includes(win.title) && <span className="win-quote">«{win.quote}»</span>}
                           </button>
                           <button type="button" className="round" aria-label={`Quitar del camino: ${win.title}`} title="Quitar del camino" onClick={() => void hide(win)}>
                             <Icon name="close" />
@@ -134,7 +167,7 @@ export function RoadDialog({ onOpen, onClose }: Props) {
                     </Fragment>
                   )
                 })}
-                {road.first && (
+                {road.first && last && road.first <= last.date && (
                   <li><span className="stop soft">Aquí empezó tu journal: {dayMonthYear(road.first).toLowerCase()}</span></li>
                 )}
               </ol>
@@ -145,7 +178,7 @@ export function RoadDialog({ onOpen, onClose }: Props) {
                 <summary>Quitados ({road.hidden.length})</summary>
                 <ul>
                   {road.hidden.map((win) => (
-                    <li key={`${win.date} ${win.quote}`}>
+                    <li key={win.milestone?.id ?? `${win.date} ${win.quote}`}>
                       <span>{win.title}</span>
                       <button type="button" className="link" onClick={() => void show(win)}>Volver a poner</button>
                     </li>
@@ -158,7 +191,7 @@ export function RoadDialog({ onOpen, onClose }: Props) {
       </div>
       {removed && (
         <footer>
-          <p role="status">Quitado del camino. Lo que escribiste sigue en su hoja.</p>
+          <p role="status">{removed.milestone ? 'Quitado del camino. Puedes volver a ponerlo cuando quieras.' : 'Quitado del camino. Lo que escribiste sigue en su hoja.'}</p>
           <button type="button" className="secondary" onClick={() => void show(removed)}>Deshacer</button>
         </footer>
       )}

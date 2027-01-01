@@ -269,7 +269,7 @@ export function App() {
         <Editor key={date} date={date} dir={dir} terms={terms} isNow={today.startsWith(date)} onOpen={goToDay} onDelete={() => setDialog('borrar')} onToast={setToast} />
       </main>
 
-      {dialog === 'importar' && <ImportDialog onClose={() => setDialog(null)} />}
+      {dialog === 'importar' && <ImportDialog onClose={() => setDialog(null)} onRoad={() => setDialog('logros')} />}
       {dialog === 'descargar' && <ExportDialog date={date} onClose={() => setDialog(null)} />}
       {dialog === 'copia' && <BackupDialog onClose={() => setDialog(null)} />}
       {dialog === 'año' && (

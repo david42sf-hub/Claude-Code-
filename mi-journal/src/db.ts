@@ -36,6 +36,24 @@ export interface Reading {
   stamp?: string
 }
 
+/** Un momento importante traído de otra app, con su propio título. No forma parte del texto de ninguna hoja. */
+export interface Milestone {
+  id: string
+  date: SheetKey
+  title: string
+  text: string
+  kind: 'logro' | 'dinero' | 'fallo' | 'reto' | 'decision' | 'leccion' | 'personal' | 'hito'
+  area: Found['area']
+  /** De 1 a 10; 0 si no se indica. */
+  importance: number
+  /** De 0 a 3. */
+  stars: number
+  top: boolean
+  tags: string[]
+  hidden: boolean
+  createdAt: number
+}
+
 /** Una hoja con contenido: texto, fotos o las dos cosas. */
 export interface Day extends Entry {
   photoCount: number
@@ -45,10 +63,12 @@ export const db = new Dexie('mi-journal') as Dexie & {
   entries: EntityTable<Entry, 'date'>
   photos: EntityTable<Photo, 'id'>
   readings: EntityTable<Reading, 'date'>
+  milestones: EntityTable<Milestone, 'id'>
 }
 db.version(1).stores({ entries: 'date' })
 db.version(2).stores({ entries: 'date', photos: 'id, date' })
 db.version(3).stores({ entries: 'date', photos: 'id, date', readings: 'date' })
+db.version(4).stores({ entries: 'date', photos: 'id, date', readings: 'date', milestones: 'id, date' })
 
 export const hasText = (e: { text: string } | undefined | null): boolean => !!e && e.text.trim() !== ''
 

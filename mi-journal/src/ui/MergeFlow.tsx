@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { applyRestore, type Choice, type RestorePlan, type RestoreResult } from '../backup'
 import { countDays, countPhotos, longDate, type DayKey } from '../dates'
+import { countMilestones } from '../milestones'
 import { Modal } from './Modal'
 
 const CHOICES: { id: Choice; label: string }[] = [
@@ -56,8 +57,9 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, mixed, no
       result.replaced && `${count(result.replaced)} ${agree('reemplazad', result.replaced)}`,
       result.kept && `${count(result.kept)} como ${result.kept === 1 ? 'estaba' : 'estaban'}`,
       result.photos && `${countPhotos(result.photos)} ${result.photos === 1 ? 'añadida' : 'añadidas'}`,
+      result.milestones && `${countMilestones(result.milestones)} en Mis logros`,
     ].filter(Boolean)
-    const changed = result.added + result.joined + result.replaced + result.photos > 0
+    const changed = result.added + result.joined + result.replaced + result.photos + result.milestones > 0
     return (
       <Modal title={undone ? 'Deshecho' : doneTitle} onClose={onClose}>
         <div className="modal-body">
@@ -95,21 +97,22 @@ export function MergeFlow({ title, doneTitle, action, fileName, total, mixed, no
     )
   }
 
-  const { fresh, photosOnly, same, conflicts } = plan
+  const { fresh, photosOnly, same, conflicts, milestones } = plan
   const undecided = conflicts.filter((c) => !choices.has(c.date)).length
   const all = CHOICES.find((o) => conflicts.length > 0 && conflicts.every((c) => choices.get(c.date) === o.id))?.id
-  const nothing = fresh.length + photosOnly.length + conflicts.length === 0
+  const nothing = fresh.length + photosOnly.length + conflicts.length + milestones.length === 0
   const item = (n: number, text: ReactNode) => n > 0 && <li>{count(n)} {text}</li>
   return (
     <Modal title={title} onClose={onClose}>
       <div className="modal-body">
-        <p className="big">El archivo trae {count(total)}</p>
+        <p className="big">El archivo trae {total || !milestones.length ? count(total) : countMilestones(milestones.length)}</p>
         <p className="hint file">{fileName}</p>
         <ul className="summary">
           {item(fresh.length, `que no tienes aquí: se ${fresh.length === 1 ? 'añade' : 'añaden'}`)}
           {item(photosOnly.length, 'con fotos que te faltan: se añaden')}
           {item(same, `${same === 1 ? 'igual' : 'iguales'} a lo que ya tienes: no ${same === 1 ? 'cambia' : 'cambian'}`)}
           {item(conflicts.length, `que ya ${conflicts.length === 1 ? 'existe' : 'existen'} con otro texto: tú decides`)}
+          {milestones.length > 0 && <li>{countMilestones(milestones.length)} de Mis logros que no tienes aquí: se {milestones.length === 1 ? 'añade' : 'añaden'}</li>}
           {notes.map((n) => <li key={n} className="error">{n}</li>)}
         </ul>
         {conflicts.length > 0 && (
