@@ -198,11 +198,37 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
 .plain { align-self: flex-start; min-height: 44px; font-weight: 500; }
 .win { grid-area: 1 / 1; position: relative; border-radius: 20px; background: var(--raise); }
 .road .even .win { grid-column: 3; }
-.win-open { display: grid; gap: 3px; width: 100%; padding: 14px 52px 16px 18px; border-radius: 20px; text-align: left; }
-.win-date { font-size: 14px; color: var(--muted); }
+.win-open { display: grid; gap: 3px; width: 100%; padding: 12px 18px 16px; border-radius: 20px; text-align: left; }
+.win-date { min-height: 32px; padding-right: 32px; font-size: 14px; color: var(--muted); }
+[data-kind] .win-date { padding-right: 72px; }
 .win-title { font-weight: 700; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .win-quote { font: italic 16px/1.5 var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.win .round { position: absolute; top: 4px; right: 4px; color: var(--muted); }
+.win-actions { position: absolute; top: 2px; right: 4px; display: flex; }
+.win .round { color: var(--muted); }
+.win .round + .round { margin-left: -6px; }
+.fresh .win { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+.road-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.road-head .hint { flex: 1 1 260px; }
+.level { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; }
+.level h3 { flex-basis: 100%; font-size: 15px; font-weight: 400; color: var(--muted); }
+.dots { display: flex; align-items: center; }
+.dots label { position: relative; display: grid; place-items: center; width: 27px; height: 44px; cursor: pointer; }
+.dots label::before { content: ''; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--muted); transition: background-color .15s, box-shadow .15s; }
+.dots .on::before { background: var(--accent); box-shadow: none; }
+.dots input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dots label:has(:focus-visible)::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dots span { margin-left: 10px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stars { display: flex; margin-left: -8px; }
+.stars button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.stars .icon { width: 26px; height: 26px; }
+.stars .on { color: light-dark(oklch(.6 .13 75), oklch(.82 .14 82)); }
+.stars .on .icon { fill: currentColor; }
+.as-top { position: relative; align-self: flex-start; cursor: pointer; }
+.as-top input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.as-top span { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 600; color: var(--muted); }
+.as-top :checked + span { background: var(--ink); color: var(--sheet); box-shadow: none; }
+.as-top :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fields ::placeholder { color: var(--muted); opacity: 1; }
 .win .round .icon { width: 17px; height: 17px; }
 .removed summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; color: var(--muted); }
 .removed li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -249,6 +275,8 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
 .fields { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
 .fields label { flex: 1 1 180px; display: grid; gap: 4px; font-size: 15px; color: var(--muted); }
 .fields input, .fields select { width: 100%; height: 46px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--sheet); color: var(--ink); font-size: 16px; }
+.fields .whole { flex-basis: 100%; }
+.fields textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--sheet); color: var(--ink); font: 17px/1.5 var(--text); resize: vertical; field-sizing: content; min-height: 92px; max-height: 40dvh; }
 .modal .calendar { background: var(--cover); border-radius: 22px; padding: 8px 18px 14px; margin-top: 14px; }
 .modal .day:disabled { opacity: .5; }
 .hint { color: var(--muted); font-size: 15px; }
@@ -321,6 +349,9 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
 @media (max-width: 345px) {
   .cover-actions button { font-size: 0; min-width: 44px; }
   .months { grid-template-columns: 1fr; }
+  .dots label { width: 22px; }
+  .dots label::before { width: 17px; height: 17px; }
+  .dots span { margin-left: 6px; }
   .turn { gap: 4px; }
   .kinds button { min-width: 42px; padding: 0 6px; }
   .turn .pill { padding: 0 9px; }
@@ -332,6 +363,7 @@ h1:has(.word) { flex-wrap: wrap; gap: 10px 18px; min-height: clamp(70px, 10vw, 1
   .memories li button:hover { background: var(--raise); }
   .to-road:hover { filter: brightness(1.12); }
   .win-open:hover { background: var(--line); }
+  .win .round:hover { background: var(--sheet); }
   .win-open:hover .win-date { color: var(--ink); }
   .month button:not(.has):hover { background: var(--cover-up); }
   .turn button:not(:disabled, [aria-pressed=true]):hover, .quiet:not(:disabled):hover, .modal header .round:hover { background: var(--line); }

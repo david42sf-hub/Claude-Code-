@@ -119,6 +119,23 @@ export async function saveMilestones(list: Milestone[]): Promise<{ added: number
   }
 }
 
+type Written = Omit<Milestone, 'id' | 'hidden' | 'createdAt'>
+
+/** Añade uno escrito a mano, sin pisar nunca otro con la misma fecha y título. */
+export function addMilestone(input: Written): Promise<Milestone> {
+  return db.transaction('rw', db.milestones, async () => {
+    const name = `${input.date} ${plain(input.title)}`
+    let id = name
+    for (let n = 2; await db.milestones.get(id); n++) id = `${name} #${n}`
+    const milestone = { ...input, id, hidden: false, createdAt: Date.now() }
+    await db.milestones.add(milestone)
+    return milestone
+  })
+}
+
+/** Cambia uno que ya está. Conserva su identidad, aunque cambien la fecha o el título. */
+export const editMilestone = (milestone: Milestone, input: Written) => db.milestones.put({ ...milestone, ...input })
+
 export const toJson = (m: Milestone) => ({
   id: m.id,
   fecha: m.date,

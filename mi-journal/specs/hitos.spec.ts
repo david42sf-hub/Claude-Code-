@@ -4,7 +4,7 @@ import { findWins, hideWin, roadmap } from '../src/achievements'
 import { applyRestore, parseBackup, planRestore, toBackup } from '../src/backup'
 import { parseCsv } from '../src/csv'
 import { allDays, db, saveDay } from '../src/db'
-import { milestonesFromCsv, saveMilestones } from '../src/milestones'
+import { addMilestone, editMilestone, milestonesFromCsv, saveMilestones } from '../src/milestones'
 
 const CSV = `fecha,titulo,tipo,importancia,estrellas,top,etiquetas,descripcion
 2026-06-06,Dos meses seguidos,Achievement,7,,,,Nunca lo había hecho
@@ -74,4 +74,18 @@ it('viajan en la copia de seguridad, aunque no haya nada escrito', async () => {
 it('también entiende lo contado en presente o sin acentos', () => {
   for (const t of ['Consigo el máximo pago', 'Hoy alcance el nivel azul', 'Primera vez que tengo diez juntas', 'Alcanzo los 10K']) expect(findWins(t), t).toHaveLength(1)
   for (const t of ['No consigo dormir', 'Se lo llevó consigo', 'Casi alcanzo el bus', 'El alcance del proyecto']) expect(findWins(t), t).toEqual([])
+})
+
+it('se añaden y se editan a mano sin pisar otros', async () => {
+  const input = { date: '2026-06-05', title: 'Segundo pago, con "Acme"', text: '', kind: 'logro', area: 'trading', importance: 5, stars: 1, top: false, tags: ['a'] } as const
+  await saveMilestones(read().milestones)
+  const twin = await addMilestone({ ...input, tags: [...input.tags] })
+  expect(await db.milestones.count()).toBe(5)
+  await editMilestone(twin, { ...input, tags: [], date: '2026-07-01', title: 'Otro título' })
+  expect((await roadmap()).shown.map((w) => w.title).slice(0, 2)).toEqual(['Otro título', 'Dos meses seguidos'])
+  // Un hito editado conserva su identidad: traer otra vez el archivo no lo repite.
+  const first = (await db.milestones.toArray()).find((m) => m.title === 'Abro cuenta')!
+  await editMilestone(first, { ...first, title: 'Abro mi cuenta' })
+  expect((await saveMilestones(read().milestones)).added).toBe(0)
+  expect(await db.milestones.count()).toBe(5)
 })

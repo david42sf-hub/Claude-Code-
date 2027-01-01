@@ -3,8 +3,10 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react
 import { AREAS, hideWin, readWins, roadmap, showWin, type Area, type Win } from '../achievements'
 import { askClaude, canReadTexts } from '../claude'
 import { dayMonthYear, type SheetKey } from '../dates'
-import { countMilestones, KINDS, type Kind } from '../milestones'
+import { db, type Milestone } from '../db'
+import { addMilestone, countMilestones, editMilestone, KINDS, type Kind } from '../milestones'
 import { Icon } from './Icon'
+import { MilestoneForm, type MilestoneInput } from './MilestoneForm'
 import { Modal } from './Modal'
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
 }
 
 const kindOfWin = (w: Win): Kind => w.milestone?.kind ?? 'logro'
+const reveal = (li: HTMLLIElement | null) => li?.scrollIntoView({ block: 'center' })
 const sheets = (n: number) => `${n} ${n === 1 ? 'hoja' : 'hojas'}`
 
 export function RoadDialog({ onOpen, onClose }: Props) {
@@ -23,7 +26,11 @@ export function RoadDialog({ onOpen, onClose }: Props) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const [removed, setRemoved] = useState<Win | null>(null)
+  /** Lo último que se hizo, para poder deshacerlo. */
+  const [notice, setNotice] = useState<{ text: string; undo: () => Promise<unknown> } | null>(null)
+  const [form, setForm] = useState<{ milestone?: Milestone } | null>(null)
+  /** El recién añadido o cambiado, para llevar la vista hasta él. */
+  const [fresh, setFresh] = useState<string | null>(null)
   const reading = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -56,11 +63,30 @@ export function RoadDialog({ onOpen, onClose }: Props) {
 
   async function hide(win: Win) {
     await hideWin(win)
-    setRemoved(win)
+    setNotice({
+      text: win.milestone ? 'Quitado del camino. Puedes volver a ponerlo cuando quieras.' : 'Quitado del camino. Lo que escribiste sigue en su hoja.',
+      undo: () => showWin(win),
+    })
   }
   async function show(win: Win) {
     await showWin(win)
-    setRemoved(null)
+    setNotice(null)
+  }
+
+  async function save(input: MilestoneInput) {
+    const before = form?.milestone
+    if (before) {
+      await editMilestone(before, input)
+      setNotice({ text: 'Cambios guardados.', undo: () => db.milestones.put(before) })
+      setFresh(before.id)
+    } else {
+      const added = await addMilestone(input)
+      setNotice({ text: 'Añadido a tu camino.', undo: () => db.milestones.delete(added.id) })
+      setFresh(added.id)
+    }
+    // Con un filtro puesto podría no verse.
+    setKind(null)
+    setArea(null)
   }
 
   const shown = road?.shown ?? []
@@ -73,17 +99,23 @@ export function RoadDialog({ onOpen, onClose }: Props) {
   const last = visible.at(-1)
 
   return (
+    <>
     <Modal title="Mis logros" wide onClose={onClose}>
       <div className="modal-body">
         {road && (
           <>
+            <div className="road-head">
             <p className="hint">
               {shown.length
                 ? `${marked ? `${countMilestones(shown.length)} en tu camino` : `${shown.length} ${shown.length === 1 ? 'logro' : 'logros'} en lo que has escrito`}. Toca uno para abrir su hoja.`
                 : road.first
                   ? 'Todavía no encuentro logros en lo que has escrito. Aparecerán aquí cuando cuentes algo que conseguiste, terminaste o superaste.'
-                  : 'Tu camino se irá llenando con lo que escribas en tu journal.'}
+                  : 'Tu camino se irá llenando con lo que escribas en tu journal, y también puedes añadir logros tú.'}
             </p>
+              <button type="button" className={shown.length || !canAsk ? 'primary' : 'secondary'} onClick={() => setForm({})}>
+                <Icon name="plus" /> Añadir logro
+              </button>
+            </div>
 
             {canAsk && (progress || road.unread.length > 0) && (
               <div className="ask">
@@ -137,7 +169,7 @@ export function RoadDialog({ onOpen, onClose }: Props) {
                   return (
                     <Fragment key={mark?.id ?? `${win.date} ${win.quote} ${win.title}`}>
                       {year !== visible[i - 1]?.date.slice(0, 4) && <li><h3 className="stop soft">{year}</h3></li>}
-                      <li className={i % 2 ? 'even' : undefined} data-kind={mark?.kind} style={mark && ({ '--size': mark.importance || 5 } as CSSProperties)}>
+                      <li ref={mark?.id === fresh && mark ? reveal : undefined} className={`${i % 2 ? 'even' : ''}${mark && mark.id === fresh ? ' fresh' : ''}`} data-kind={mark?.kind} style={mark && ({ '--size': mark.importance || 5 } as CSSProperties)}>
                         <span className="node" title={mark ? KINDS[mark.kind] : AREAS[win.area]}><Icon name={mark?.kind ?? win.area} /></span>
                         <div className="win">
                           <button type="button" className="win-open" onClick={() => onOpen(win.date)}>
@@ -159,9 +191,16 @@ export function RoadDialog({ onOpen, onClose }: Props) {
                             )}
                             {mark ? mark.text && <span className="win-text">{mark.text}</span> : !win.quote.startsWith(win.title.replace(/…$/, '')) && !win.quote.includes(win.title) && <span className="win-quote">«{win.quote}»</span>}
                           </button>
+                          <span className="win-actions">
+                          {mark && (
+                            <button type="button" className="round" aria-label={`Editar: ${win.title}`} title="Editar" onClick={() => setForm({ milestone: mark })}>
+                              <Icon name="pencil" />
+                            </button>
+                          )}
                           <button type="button" className="round" aria-label={`Quitar del camino: ${win.title}`} title="Quitar del camino" onClick={() => void hide(win)}>
                             <Icon name="close" />
                           </button>
+                          </span>
                         </div>
                       </li>
                     </Fragment>
@@ -189,12 +228,14 @@ export function RoadDialog({ onOpen, onClose }: Props) {
           </>
         )}
       </div>
-      {removed && (
+      {notice && (
         <footer>
-          <p role="status">{removed.milestone ? 'Quitado del camino. Puedes volver a ponerlo cuando quieras.' : 'Quitado del camino. Lo que escribiste sigue en su hoja.'}</p>
-          <button type="button" className="secondary" onClick={() => void show(removed)}>Deshacer</button>
+          <p role="status">{notice.text}</p>
+          <button type="button" className="secondary" onClick={() => void notice.undo().then(() => setNotice(null))}>Deshacer</button>
         </footer>
       )}
     </Modal>
+    {form && <MilestoneForm milestone={form.milestone} onSave={save} onClose={() => setForm(null)} />}
+    </>
   )
 }

@@ -30,7 +30,7 @@ Cada día, cada mes y cada año tienen su propia hoja en blanco. Se guardan junt
 
 Un camino con lo conseguido, sacado de lo ya escrito (`src/achievements.ts`). La app lo lee sola en el dispositivo con reglas sencillas. Dentro de Claude hay además un botón para que Claude lea los textos a fondo: solo entonces se envían, y el resultado se guarda en el dispositivo. Todo logro lleva una cita que tiene que estar en su hoja; si se borra la frase, desaparece del camino. Los que se quitan se pueden volver a poner, y todo entra en la copia.
 
-También se pueden traer hitos de otra app (`src/milestones.ts`): si el CSV tiene fecha, título y además importancia, estrellas o destacados, *Importar* los lleva a este camino con su tipo (logro, hito económico, fallo, reto, decisión, lección…), sin tocar ninguna hoja. Columnas que entiende: `fecha, titulo, descripcion, tipo, importancia, estrellas, top, etiquetas, area`, o sus nombres en inglés.
+Con *Añadir logro* se escriben a mano, y los propios se pueden editar. También se pueden traer hitos de otra app (`src/milestones.ts`): si el CSV tiene fecha, título y además importancia, estrellas o destacados, *Importar* los lleva a este camino con su tipo (logro, hito económico, fallo, reto, decisión, lección…), sin tocar ninguna hoja. Columnas que entiende: `fecha, titulo, descripcion, tipo, importancia, estrellas, top, etiquetas, area`, o sus nombres en inglés.
 
 ## Importar y fotos
 
