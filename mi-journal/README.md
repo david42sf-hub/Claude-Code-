@@ -28,7 +28,7 @@ Cada día, cada mes y cada año tienen su propia hoja en blanco. Se guardan junt
 
 ## Importar y fotos
 
-- *Importar* lee CSV de otras apps: detecta el separador, la fecha y la columna del texto, y se pueden cambiar. Si una fecha como 03/04/2026 es ambigua, pregunta. Los días que ya existen se conservan, reemplazan o unen, según se elija.
+- *Importar* lee CSV de otras apps: detecta el separador, la fecha y la columna del texto, y se pueden cambiar. Cada nota va sola a la hoja de su día, su mes o su año: lo sabe por la fecha (`2026-12-28`, `Diciembre 2026`, `2026`), por columnas sueltas de año, mes y día, por una columna de tipo (`diario`, `mensual`, `anual`) o por el título (`Resumen mensual`). Si una fecha como 03/04/2026 es ambigua, pregunta. Los días que ya existen se conservan, reemplazan o unen, según se elija.
 - Las fotos se guardan en JPEG de 2000 px como mucho, sin los datos ocultos del original (como el lugar). Salen en PDF, Word, JSON y la copia de seguridad; en TXT, Markdown y CSV van aparte, dentro del ZIP.
 
 ## Tus datos
@@ -48,7 +48,7 @@ Cada día, cada mes y cada año tienen su propia hoja en blanco. Se guardan junt
 | `src/copy.ts` | Hace la copia y decide cuándo recordarla: a las dos semanas, si hay algo nuevo |
 | `src/memories.ts` | «Tal día como hoy»: el mismo día del mes anterior y de otros años |
 | `src/save.ts` | Entrega los archivos: descarga normal o a través de Claude |
-| `src/csv.ts` | Lee CSV de otras apps y los convierte en días |
+| `src/csv.ts` | Lee CSV de otras apps y reparte las notas en hojas de día, mes o año |
 | `src/photos.ts` | Reduce y guarda las fotos |
 | `src/claude.ts` | Lo que ofrece el visor de Claude: guardar archivos y leer una foto |
 | `src/looks.ts`, `src/looks.css`, `src/ui/Art.tsx` | Temas (uno para cada mes, o uno fijo): lista, colores y letras, y dibujos |

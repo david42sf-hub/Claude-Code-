@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { flush } from '../autosave'
 import { planRestore, type RestorePlan } from '../backup'
-import { daysFromCsv, decode, detectOrder, guessColumns, parseCsv, type DateOrder, type Table } from '../csv'
+import { daysFromCsv, decode, detectOrder, guessColumns, parseCsv, type DateOrder, type Guess, type Table } from '../csv'
 import { countSheets, kindOf, longDate } from '../dates'
 import { MergeFlow } from './MergeFlow'
 import { Modal } from './Modal'
@@ -11,23 +11,33 @@ interface Opened {
   table: Table
 }
 
+/** Una muestra de cada clase de hoja y, si sobra sitio, los últimos días. */
+function sampleOf<T extends { date: string }>(days: T[]): T[] {
+  const last = [...days].reverse()
+  const one = (['anio', 'mes', 'dia'] as const).flatMap((k) => last.find((d) => kindOf(d.date) === k) ?? [])
+  return [...new Set([...one, ...last])].slice(0, 3)
+}
+
 const rows = (n: number) => `${n} ${n === 1 ? 'fila' : 'filas'}`
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [opened, setOpened] = useState<Opened | null>(null)
   const [dateColumn, setDateColumn] = useState(-1)
+  const [placing, setPlacing] = useState<Pick<Guess, 'kind' | 'parts'>>({})
+  const [raise, setRaise] = useState(true)
   const [textColumns, setTextColumns] = useState<number[]>([])
   const [chosenOrder, setOrder] = useState<DateOrder | null>(null)
   const [plan, setPlan] = useState<RestorePlan | null>(null)
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
 
+  const hasDate = dateColumn >= 0 || !!placing.parts
   const cells = useMemo(() => opened?.table.rows.map((r) => r[dateColumn] ?? '') ?? [], [opened, dateColumn])
   const detected = useMemo(() => detectOrder(cells), [cells])
   const order = detected ?? chosenOrder
   const read = useMemo(
-    () => (opened && dateColumn >= 0 && textColumns.length && order ? daysFromCsv(opened.table, { date: dateColumn, text: textColumns }, order) : null),
-    [opened, dateColumn, textColumns, order],
+    () => (opened && hasDate && textColumns.length && order ? daysFromCsv(opened.table, { ...placing, date: dateColumn, text: textColumns }, order, raise) : null),
+    [opened, hasDate, placing, dateColumn, textColumns, order, raise],
   )
 
   async function open(file: File) {
@@ -36,6 +46,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       const table = parseCsv(decode(await file.arrayBuffer()))
       const guess = guessColumns(table)
       setDateColumn(guess.date)
+      setPlacing({ kind: guess.kind, parts: guess.parts })
+      setRaise(true)
       setTextColumns(guess.text)
       setOrder(null)
       setOpened({ name: file.name, table })
@@ -75,7 +87,9 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             <label>
               Columna de la fecha
               <select value={dateColumn} onChange={(e) => setDateColumn(Number(e.target.value))}>
-                {dateColumn < 0 && <option value={-1}>Elige una…</option>}
+                {placing.parts
+                  ? <option value={-1}>{[placing.parts.year, placing.parts.month, placing.parts.day].filter((i) => i >= 0).map((i) => headers[i]).join(' + ')}</option>
+                  : dateColumn < 0 && <option value={-1}>Elige una…</option>}
                 {headers.map((h, i) => <option key={i} value={i}>{h}</option>)}
               </select>
             </label>
@@ -93,8 +107,21 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               </div>
             </fieldset>
           )}
+          {read && (read.raised > 0 || !raise) && (
+            <fieldset>
+              <legend>Notas del mes y del año</legend>
+              <div className="chips">
+                {([[true, 'En su hoja de mes o año'], [false, 'En el día de su fecha']] as const).map(([value, label]) => (
+                  <label key={label}>
+                    <input type="radio" name="raise" checked={raise === value} onChange={() => setRaise(value)} />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <fieldset>
-            <legend>Qué se copia en cada día</legend>
+            <legend>Qué se copia en cada hoja</legend>
             <div className="chips">
               {headers.map((h, i) => i !== dateColumn && (
                 <label key={i}>
@@ -111,7 +138,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           {read && read.days.length > 0 && (
             <section className="preview">
               <h3>Así quedaría</h3>
-              {read.days.slice(-3).reverse().map((d) => (
+              {sampleOf(read.days).map((d) => (
                 <div key={d.date}>
                   <h4>{longDate(d.date)}</h4>
                   <p>{d.text}</p>
@@ -124,7 +151,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         </div>
         <footer>
           <p role="status">
-            {dateColumn < 0 ? 'Elige la columna de la fecha.'
+            {!hasDate ? 'Elige la columna de la fecha.'
               : !order ? 'Elige cómo se leen las fechas.'
               : textColumns.length === 0 ? 'Elige al menos una columna con texto.'
               : read!.days.length === 0 ? 'No hay ninguna fila con fecha y texto en esas columnas.'

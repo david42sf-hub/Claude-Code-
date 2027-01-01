@@ -1,5 +1,5 @@
 import type { Incoming } from './backup'
-import { isDayKey, isSheetKey, MONTHS, toKey, type DayKey } from './dates'
+import { isDayKey, kindOf, MONTHS, toKey, type SheetKey, type SheetKind } from './dates'
 
 /** Lee un CSV de cualquier app: UTF-8, UTF-16 o el Windows-1252 de los Excel antiguos. */
 export function decode(buffer: ArrayBuffer): string {
@@ -69,7 +69,7 @@ export function parseCsv(text: string): Table {
 
 export type DateOrder = 'dma' | 'mda'
 export interface Moment {
-  date: DayKey
+  date: SheetKey
   /** Minutos desde medianoche, si la celda trae hora. */
   time: number | null
 }
@@ -92,6 +92,45 @@ export function parseTime(cell: string): number | null {
 }
 
 const YEAR = /^(19|20)\d{2}$/
+
+const KIND: Record<string, SheetKind> = {
+  dia: 'dia', diario: 'dia', diaria: 'dia', day: 'dia', daily: 'dia',
+  // No hay hoja de semana: lo semanal se queda en su fecha.
+  semana: 'dia', semanal: 'dia', week: 'dia', weekly: 'dia',
+  mes: 'mes', mensual: 'mes', month: 'mes', monthly: 'mes',
+  ano: 'anio', anio: 'anio', anual: 'anio', year: 'anio', yearly: 'anio', annual: 'anio',
+}
+const FILLER = /^(resumen|revision|reflexion|repaso|cierre|balance|reporte|informe|notas?|hoja|review|summary|recap|report|reflection|notes?|journal|de|del|el|la|of|the|for)$/
+const tokens = (cell: string) => plain(cell).split(/[\s,.:;|_/'’()–—-]+/).filter(Boolean)
+
+/** 'Mensual', 'Resumen del mes', 'Yearly review': de qué tipo de hoja habla, si no dice nada más. */
+export function kindWord(cell: string): SheetKind | null {
+  const words = tokens(cell).filter((t) => !FILLER.test(t))
+  if (!words.length || !words.every((w) => Object.hasOwn(KIND, w))) return null
+  // En 'Diario mensual', diario es el cuaderno.
+  const kinds = new Set(words.map((w) => KIND[w]))
+  if (kinds.size > 1) kinds.delete('dia')
+  return kinds.size === 1 ? [...kinds][0] : null
+}
+
+/** Un mes o un año enteros: '2026-12', '12/2026', 'Diciembre de 2026', 'dic-26', 'Año 2026', '2026'. */
+export function parsePeriod(cell: string): SheetKey | null {
+  const all = tokens(cell)
+  const kinds = new Set(all.filter((t) => Object.hasOwn(KIND, t)).map((t) => KIND[t]))
+  const rest = all.filter((t) => !FILLER.test(t) && !Object.hasOwn(KIND, t))
+  if (rest.length === 1) return YEAR.test(rest[0]) && !kinds.has('mes') ? rest[0] : null
+  if (rest.length !== 2) return null
+  const s = plain(cell)
+  const short = /^[a-z]{3,}\.?\s*[-'’]\s*\d{2}$/.test(s)
+  const year = rest.find((t) => YEAR.test(t)) ?? (short ? `20${rest[1]}` : null)
+  if (!year) return null
+  const other = rest[0] === year ? rest[1] : rest[0]
+  // Con punto sería un precio (1.1985), no un mes.
+  const numeric = /^\d{1,2}$/.test(other) && (kinds.has('mes') || /(^|\s)(\d{1,2}\s?[/-]\s?\d{4}|\d{4}\s?[/-]\s?\d{1,2})$/.test(s))
+  const month = numeric ? Number(other) : monthNumber(other)
+  return month >= 1 && month <= 12 ? `${year}-${String(month).padStart(2, '0')}` : null
+}
+
 const NUMERIC = /^(?:[a-z]+\.?,?\s+)?(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/
 
 export function parseMoment(cell: string, order: DateOrder): Moment | null {
@@ -105,8 +144,8 @@ export function parseMoment(cell: string, order: DateOrder): Moment | null {
     const d = /^\d+$/.test(s) ? new Date(Number(s) * (s.length === 10 ? 1000 : 1)) : new Date(cell.trim().replace(' ', 'T'))
     return Number.isNaN(d.getTime()) ? null : { date: toKey(d), time: d.getHours() * 60 + d.getMinutes() }
   }
-  // Las hojas de mes y de año de este mismo journal: '2026-12', '2026'.
-  if (/^\d{4}-\d{2}$/.test(s) || YEAR.test(s)) return isSheetKey(s) ? { date: s, time: null } : null
+  const period = parsePeriod(cell)
+  if (period) return { date: period, time: null }
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s) ?? /^(\d{4})(\d{2})(\d{2})(?!\d)/.exec(s)
   if (m) return build(+m[1], +m[2], +m[3])
   m = NUMERIC.exec(s)
@@ -139,16 +178,42 @@ const TEXT = /^(texto?|notas?|notes?|note[ _]text|entrada|entry|entries|content|
 const TITLE = /^(titulo|title|note[ _]title|asunto|subject)$/
 const TIME = /^(time|hora)$/
 
+const KIND_NAME = /^(tipo|type|periodo|period|periodicidad|frecuencia|frequency|hoja|vista|view|categoria|category|plantilla|template)\b/
+
+/** El año, el mes y el día en columnas sueltas; -1 la que falte. */
+export interface Parts {
+  year: number
+  month: number
+  day: number
+}
+
 export interface Guess {
+  /** -1 si no hay una columna con la fecha entera. */
   date: number
   text: number[]
+  /** Columna que dice 'diario', 'mensual' o 'anual'. */
+  kind?: number
+  parts?: Parts | null
+}
+
+function datePart({ year, month, day }: Parts, row: string[]): SheetKey | null {
+  const cell = (i: number) => (i < 0 ? '' : plain(row[i] ?? '').replace(/^(\d+)[.,]0+$/, '$1'))
+  const [y, m, d] = [cell(year), cell(month), cell(day)]
+  if (!YEAR.test(y)) return null
+  if (!m) return d ? null : y
+  const n = /^\d{1,2}$/.test(m) ? Number(m) : monthNumber(m.replace(/\.$/, ''))
+  if (n < 1 || n > 12) return null
+  const key = `${y}-${String(n).padStart(2, '0')}`
+  if (!d) return key
+  const whole = `${key}-${d.padStart(2, '0')}`
+  return isDayKey(whole) ? whole : null
 }
 
 export function guessColumns({ headers, rows }: Table): Guess {
   const sample = rows.slice(0, 200)
   const dated = headers.map((h, i) => {
     // Una columna suelta con el año no es la fecha, salvo que se llame así.
-    const isDate = /fecha|date/.test(plain(h))
+    const isDate = /fecha|date|period/.test(plain(h))
     const cells = sample.map((r) => r[i] ?? '').filter((c) => c.trim() && (isDate || !YEAR.test(c.trim())))
     return cells.length ? cells.filter((c) => parseMoment(c, 'dma') ?? parseMoment(c, 'mda')).length / cells.length : 0
   })
@@ -157,7 +222,20 @@ export function guessColumns({ headers, rows }: Table): Guess {
   const candidates = headers.map((_, i) => i).filter((i) => dated[i] >= 0.5 && dated[i] >= best - 0.05)
   const date = candidates.find((i) => /fecha|date|dia|day/.test(names[i])) ?? candidates[0] ?? -1
 
-  const usable = headers.map((_, i) => i).filter((i) => i !== date && dated[i] < 0.5 && sample.some((r) => r[i]?.trim()))
+  const filled = (i: number) => sample.map((r) => r[i] ?? '').filter((c) => c.trim())
+  const find = (name: RegExp) => headers.findIndex((_, i) => name.test(names[i]) && filled(i).length > 0)
+  const year = find(/^(ano|anio|year)$/)
+  const day = find(/^(dia|day)( (del mes|of month))?$/)
+  const numbered = day >= 0 && filled(day).every((c) => /^\s*\d{1,2}(\.0+)?\s*$/.test(c))
+  const parts = year >= 0 ? { year, month: find(/^(mes|month)$/), day: numbered ? day : -1 } : null
+  const kind = headers.findIndex((_, i) => {
+    if (i === date || i === parts?.year || i === parts?.month || i === parts?.day) return false
+    const words = filled(i).map(kindWord)
+    return KIND_NAME.test(names[i]) ? words.some(Boolean) : words.length > 0 && words.every(Boolean) && !TEXT.test(names[i]) && !TITLE.test(names[i])
+  })
+
+  const placing = [date, kind, ...(parts ? Object.values(parts) : [])]
+  const usable = headers.map((_, i) => i).filter((i) => !placing.includes(i) && dated[i] < 0.5 && sample.some((r) => r[i]?.trim()))
   let text = usable.filter((i) => TEXT.test(names[i]) || TITLE.test(names[i]))
   if (!text.some((i) => TEXT.test(names[i]))) {
     // Ningún nombre conocido: la columna con más letra suele ser la nota.
@@ -165,7 +243,7 @@ export function guessColumns({ headers, rows }: Table): Guess {
     const longest = usable.filter((i) => !text.includes(i)).sort((a, b) => size(b) - size(a))[0]
     if (longest !== undefined) text = [...text, longest].sort((a, b) => a - b)
   }
-  return { date, text }
+  return { date, text, kind, parts }
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' }
@@ -187,15 +265,40 @@ export interface CsvDays {
   undated: number
   /** Filas sin nada en las columnas elegidas. */
   empty: number
+  /** Filas con un día concreto que van a la hoja del mes o del año, porque su tipo o su título lo dicen. */
+  raised: number
 }
 
-/** Reúne las filas por día, en orden de hora si la hay. Nada se guarda todavía. */
-export function daysFromCsv({ headers, rows }: Table, columns: Guess, order: DateOrder): CsvDays {
+const LENGTH = { dia: 10, mes: 7, anio: 4 }
+
+/**
+ * Reúne las filas por hoja (día, mes o año), en orden de fecha y de hora si la hay. Nada se guarda todavía.
+ * Con `raise` en false, el tipo y el título no cuentan: cada fila se queda en la fecha que trae.
+ */
+export function daysFromCsv({ headers, rows }: Table, columns: Guess, order: DateOrder, raise = true): CsvDays {
   const timeColumn = headers.findIndex((h, i) => TIME.test(plain(h)) && !columns.text.includes(i))
+  const titleColumn = headers.findIndex((h, i) => TITLE.test(plain(h)) && i !== columns.date)
   const named = headers.map((h, i) => (TEXT.test(plain(h)) || TITLE.test(plain(h)) || columns.text.length === 1 || !columns.text.includes(i) ? '' : `${h}: `))
-  const byDay = new Map<DayKey, { time: number | null; text: string }[]>()
+  const sheets = new Map<SheetKey, { from: SheetKey; time: number | null; text: string }[]>()
   let undated = 0
   let empty = 0
+  let raised = 0
+
+  const place = (row: string[]): (Moment & { from: SheetKey }) | null => {
+    const cell = (i: number | undefined) => (i === undefined || i < 0 ? '' : (row[i] ?? '').trim())
+    const dated = cell(columns.date)
+    const split = dated || !columns.parts ? null : datePart(columns.parts, row)
+    const when = dated ? parseMoment(dated, order) : split ? { date: split, time: null } : null
+    const title = cell(titleColumn)
+    const period = YEAR.test(title) ? null : parsePeriod(title)
+    if (!when) return !dated && period ? { date: period, time: null, from: period } : null
+    if (!raise) return { ...when, from: when.date }
+    // El tipo manda sobre el título; y un título como 'Diciembre de 2026', sobre el día en que se escribió.
+    const kind = kindWord(cell(columns.kind))
+    if (!kind && period) return { ...when, date: period, from: when.date }
+    return { ...when, date: when.date.slice(0, LENGTH[kind ?? kindWord(title) ?? 'dia']), from: when.date }
+  }
+
   for (const row of rows) {
     const text = columns.text
       .map((i) => ({ i, value: clean(row[i] ?? '') }))
@@ -206,18 +309,20 @@ export function daysFromCsv({ headers, rows }: Table, columns: Guess, order: Dat
       empty++
       continue
     }
-    const when = parseMoment(row[columns.date] ?? '', order)
+    const when = place(row)
     if (!when) {
       undated++
       continue
     }
+    if (kindOf(when.from) === 'dia' && kindOf(when.date) !== 'dia') raised++
     const time = when.time ?? (timeColumn >= 0 ? parseTime(row[timeColumn] ?? '') : null)
-    byDay.set(when.date, [...(byDay.get(when.date) ?? []), { time, text }])
+    sheets.set(when.date, [...(sheets.get(when.date) ?? []), { from: when.from, time, text }])
   }
   const now = Date.now()
-  const days = [...byDay].map(([date, notes]): Incoming => {
-    if (notes.every((n) => n.time !== null)) notes.sort((a, b) => a.time! - b.time!)
+  const days = [...sheets].map(([date, notes]): Incoming => {
+    const timed = notes.every((n) => n.time !== null)
+    notes.sort((a, b) => (a.from === b.from ? (timed ? a.time! - b.time! : 0) : a.from < b.from ? -1 : 1))
     return { date, text: notes.map((n) => n.text).join('\n\n'), createdAt: now, updatedAt: now, photos: [] }
   })
-  return { days: days.sort((a, b) => (a.date < b.date ? -1 : 1)), undated, empty }
+  return { days: days.sort((a, b) => (a.date < b.date ? -1 : 1)), undated, empty, raised }
 }
