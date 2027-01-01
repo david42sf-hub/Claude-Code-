@@ -26,6 +26,10 @@ Para instalarla: en Chrome o Edge, el icono de instalar de la barra de direccion
 
 Cada día, cada mes y cada año tienen su propia hoja en blanco. Se guardan juntas, con la clave `AAAA-MM-DD`, `AAAA-MM` o `AAAA`, así que todas entran en la búsqueda, las descargas y la copia. Al descargar un mes o un año se incluye también su hoja.
 
+## Mis logros
+
+Un camino con lo conseguido, sacado de lo ya escrito (`src/achievements.ts`). La app lo lee sola en el dispositivo con reglas sencillas. Dentro de Claude hay además un botón para que Claude lea los textos a fondo: solo entonces se envían, y el resultado se guarda en el dispositivo. Todo logro lleva una cita que tiene que estar en su hoja; si se borra la frase, desaparece del camino. Los que se quitan se pueden volver a poner, y todo entra en la copia.
+
 ## Importar y fotos
 
 - *Importar* lee CSV de otras apps: detecta el separador, la fecha y la columna del texto, y se pueden cambiar. Cada nota va sola a la hoja de su día, su mes o su año: lo sabe por la fecha (`2026-12-28`, `Diciembre 2026`, `2026`), por columnas sueltas de año, mes y día, por una columna de tipo (`diario`, `mensual`, `anual`) o por el título (`Resumen mensual`). Si una fecha como 03/04/2026 es ambigua, pregunta. Los días que ya existen se conservan, reemplazan o unen, según se elija.

@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { roadmap } from '../achievements'
 import { flush } from '../autosave'
 import { deleteDay, filled, undeleteDay } from '../db'
 import { addSheets, firstDay, kindOf, longDate, monthOf, sheetAs, todayKey, type DayKey, type SheetKey, type SheetKind } from '../dates'
@@ -18,6 +19,7 @@ import { LookDialog } from './LookDialog'
 import { ImportDialog } from './ImportDialog'
 import { Modal } from './Modal'
 import { SearchResults } from './SearchResults'
+import { RoadDialog } from './RoadDialog'
 import { YearDialog } from './YearDialog'
 
 const KINDS: { id: SheetKind; label: string }[] = [
@@ -43,7 +45,7 @@ export function App() {
   const [month, setMonth] = useState(monthOf(today))
   const [query, setQuery] = useState('')
   const [look, setLook] = useState(savedLook)
-  const [dialog, setDialog] = useState<'importar' | 'descargar' | 'copia' | 'temas' | 'borrar' | 'año' | null>(null)
+  const [dialog, setDialog] = useState<'importar' | 'descargar' | 'copia' | 'temas' | 'borrar' | 'año' | 'logros' | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [copying, setCopying] = useState(false)
   // Se vuelve a mirar al cambiar el día, al hacer una copia o al cerrar el aviso.
@@ -54,6 +56,7 @@ export function App() {
   const kind = kindOf(date)
   const sheets = KINDS.map((k) => ({ ...k, key: k.id === kind ? date : sheetAs(k.id, date, [lastDay.current, today]) }))
   const written = useLiveQuery(() => filled(sheets.slice(1).map((s) => s.key)), [date])
+  const wins = useLiveQuery(async () => (await roadmap()).shown.length)
   const sheet = useRef<HTMLElement>(null)
 
   const deferred = useDeferredValue(query)
@@ -99,7 +102,7 @@ export function App() {
     updateServiceWorker,
   } = useRegisterSW()
 
-  async function openDialog(which: 'importar' | 'descargar' | 'copia') {
+  async function openDialog(which: 'importar' | 'descargar' | 'copia' | 'logros') {
     if (await flush()) setDialog(which)
     else setToast({ text: 'Lo último que escribiste aún no se ha podido guardar.' })
   }
@@ -209,6 +212,11 @@ export function App() {
             }}
           />
         )}
+        <button type="button" className="to-road" onClick={() => void openDialog('logros')}>
+          <Icon name="trophy" /> Mis logros
+          {!!wins && <b>{wins}<span className="sr"> encontrados</span></b>}
+          <Icon name="right" />
+        </button>
         {reminder && (
           <div className="reminder">
             <p>{reminder}</p>
@@ -276,6 +284,7 @@ export function App() {
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog === 'logros' && <RoadDialog onOpen={goToDay} onClose={() => setDialog(null)} />}
       {dialog === 'temas' && (
         <LookDialog
           choice={look}
